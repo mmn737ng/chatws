@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>گفتگوی دونفره</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f6b5c">
+<style>
+:root{color-scheme:light dark;--bg:#eef3f1;--card:#fff;--text:#14302b;--me:#0f6b5c}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1c19;--card:#182d28;--text:#e4f2ee}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;padding:12px;gap:8px;background:var(--bg);color:var(--text);font-family:Tahoma,sans-serif}
+input,button{font:inherit;padding:11px;border-radius:10px;border:1px solid #7a9a92;background:var(--card);color:var(--text);min-width:0}
+button{background:var(--me);color:#fff;border:0}
+#setup,#bar{display:flex;flex-direction:column;gap:8px}
+#bar{flex-direction:row}
+#msg{flex:1}
+#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px}
+#log p{margin:0;padding:9px 13px;border-radius:14px;max-width:85%;background:var(--card);align-self:flex-end;overflow-wrap:anywhere}
+#log p.me{background:var(--me);color:#fff;align-self:flex-start}
+#status{font-size:14px;user-select:text}
+</style>
+</head>
+<body>
+<div id="setup">
+  <input id="pass" type="password" placeholder="رمز مشترک (حداقل ۱۰ حرف)">
+  <button id="host">ساخت اتاق</button>
+  <input id="code" dir="ltr" placeholder="کد اتاق دوستت">
+  <button id="join">ورود به اتاق</button>
+</div>
+<div id="status">رمز را وارد کن.</div>
+<div id="log"></div>
+<div id="bar">
+  <input id="msg" placeholder="پیام..." disabled>
+  <button id="send" disabled>ارسال</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+let key, conn, peer, ready = false, myRole;
+
+const status = t => $("status").textContent = t;
+
+async function makeKey(password, room) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    {name: "PBKDF2", salt: enc.encode("chat:" + room), iterations: 600000, hash: "SHA-256"},
+    base, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+}
+
+async function sendSecret(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  obj.from = myRole;
+  const data = await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, enc.encode(JSON.stringify(obj)));
+  conn.send({iv, data});
+}
+
+function show(text, mine) {
+  const p = document.createElement("p");
+  p.textContent = text;
+  if (mine) p.className = "me";
+  $("log").append(p);
+  p.scrollIntoView();
+}
+
+function setReady(on) {
+  ready = on;
+  $("msg").disabled = $("send").disabled = !on;
+}
+
+function wire(c) {
+  conn = c;
+  c.on("open", () => sendSecret({hello: true}));
+  c.on("data", async packet => {
+    try {
+      const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv: packet.iv}, key, packet.data);
+      const m = JSON.parse(dec.decode(plain));
+      if (m.from === myRole) return;
+      if (m.hello) {
+        setReady(true);
+        $("setup").style.display = "none";
+        status("وصل شد. پیام‌ها رمزنگاری می‌شوند.");
+      } else if (ready) show(m.text, false);
+    } catch {
+      status("رمز دو طرف یکی نیست. صفحه را از نو باز کنید.");
+      c.close();
+    }
+  });
+  c.on("close", () => { setReady(false); conn = null; status("ارتباط قطع شد."); });
+}
+
+async function start(isHost) {
+  const password = $("pass").value;
+  if (password.length < 10) return status("رمز باید حداقل ۱۰ حرف باشد.");
+  const room = isHost
+    ? Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("")
+    : $("code").value.trim().toLowerCase();
+  if (!room) return status("کد اتاق را وارد کن.");
+  myRole = isHost ? "host" : "guest";
+  $("host").disabled = $("join").disabled = true;
+  status("در حال آماده‌سازی...");
+  key = await makeKey(password, room);
+  peer = isHost ? new Peer(room) : new Peer();
+  peer.on("open", () => {
+    if (isHost) status("کد اتاق: " + room + " (این صفحه را باز نگه دار)");
+    else { status("در حال اتصال..."); wire(peer.connect(room, {reliable: true})); }
+  });
+  peer.on("connection", c => {
+    if (!isHost || conn) return c.close();
+    wire(c);
+  });
+  peer.on("error", e => {
+    status("خطا: " + e.type + ". صفحه را از نو باز کن.");
+  });
+}
+
+async function sendMessage() {
+  const text = $("msg").value.trim();
+  if (!text || !ready) return;
+  $("msg").value = "";
+  await sendSecret({text});
+  show(text, true);
+}
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+$("host").onclick = () => start(true);
+$("join").onclick = () => start(false);
+$("send").onclick = sendMessage;
+$("msg").onkeydown = e => { if (e.key === "Enter") sendMessage(); };
+</script>
+</body>
+</html>
