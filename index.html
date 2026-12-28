@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chat</title>
+<title>گفتگو</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f6b5c">
 <style>
@@ -32,6 +32,7 @@ button{background:var(--me);color:#fff;border:0}
 #grid video{width:100%;height:100%;object-fit:cover;border-radius:12px;background:#000;position:absolute}
 #grid figcaption{position:absolute;bottom:6px;left:8px;font-size:13px}
 #tools button{flex:1;padding:12px 4px;font-size:13px}
+.note{align-self:center;font-size:12px;opacity:.65}
 </style>
 </head>
 <body>
@@ -47,7 +48,7 @@ button{background:var(--me);color:#fff;border:0}
   <input id="pass" type="password" placeholder="رمز مشترک (حداقل ۱۲ حرف)" autocomplete="off">
   <button id="go">وصل شو</button>
 </div>
-<div id="status" dir="rtl">نسخه ۵ — همه همان رمز را وارد کنند.</div>
+<div id="status" dir="rtl">نسخه ۶ — همه همان رمز را وارد کنند.</div>
 <div id="log"></div>
 <div id="bar">
   <button id="attach">فایل</button><input id="file" type="file" accept="image/*,video/*" hidden>
@@ -100,6 +101,14 @@ function show(content, mine, name) {
   $("log").append(p);
   p.scrollIntoView();
 }
+function notice(text) {
+  const d = document.createElement("div");
+  d.className = "note";
+  d.dir = "rtl";
+  d.textContent = text + " (" + clockText(Date.now()) + ")";
+  $("log").append(d);
+  d.scrollIntoView();
+}
 function media(blob) {
   const el = document.createElement(blob.type.startsWith("video/") ? "video" : "img");
   el.src = URL.createObjectURL(blob);
@@ -139,6 +148,7 @@ function wire(c) {
       const m = JSON.parse(dec.decode(await unlock(packet.head)));
       if (m.from !== c.peer) return;
       if (m.hello) {
+        if (!x.ok) notice(m.name + " وارد گفتگو شد");
         x.ok = true;
         x.name = m.name;
         since = Math.min(since || Date.now(), m.since || Date.now());
@@ -158,6 +168,7 @@ function wire(c) {
   });
   c.on("close", () => {
     if (peers.get(c.peer) !== x) return;
+    if (x.ok) notice(x.name + " از گفتگو خارج شد");
     x.media?.close();
     removeTile(c.peer);
     peers.delete(c.peer);
