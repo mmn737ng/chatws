@@ -33,9 +33,15 @@ button{background:var(--me);color:#fff;border:0}
 #grid figcaption{position:absolute;bottom:6px;left:8px;font-size:13px}
 #tools button{flex:1;padding:12px 4px;font-size:13px}
 .note{align-self:center;font-size:12px;opacity:.65}
+body.away>*{filter:blur(18px)}
+#mark{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:48px;opacity:.07;transform:rotate(-30deg);pointer-events:none;z-index:9}
+#codebox{display:flex;gap:6px}
+#codeIn{flex:1}
+.note button{margin:0 6px;padding:4px 10px}
 </style>
 </head>
 <body>
+<div id="mark"></div>
 <div id="top">
   <div id="info">
     <span>ساعت<b id="now"></b></span><span>مدت گفتگو<b id="dur">00:00:00</b></span><span>افراد<b id="count">0</b></span>
@@ -48,7 +54,11 @@ button{background:var(--me);color:#fff;border:0}
   <input id="pass" type="password" placeholder="رمز مشترک (حداقل ۱۲ حرف)" autocomplete="off">
   <button id="go">وصل شو</button>
 </div>
-<div id="status" dir="rtl">نسخه ۷ — همه همان رمز را وارد کنند.</div>
+<div id="codebox" hidden dir="rtl">
+  <input id="codeIn" dir="ltr" placeholder="رمز تماس" autocomplete="off">
+  <button id="codeOk">ورود به تماس</button><button id="codeNo" class="red">لغو</button>
+</div>
+<div id="status" dir="rtl">نسخه ۹ — همه همان رمز را وارد کنند.</div>
 <div id="log"></div>
 <div id="bar">
   <button id="attach">فایل</button><input id="file" type="file" accept="image/*,video/*" hidden>
@@ -69,7 +79,12 @@ button{background:var(--me);color:#fff;border:0}
 const $ = id => document.getElementById(id);
 const enc = new TextEncoder(), dec = new TextDecoder();
 const peers = new Map();
-let key, peer, room, since, stream, dummy, audio, painter, facing = "user";
+// برای مخفی کردن IP، مشخصات سرور TURN را اینجا بنویسید
+const TURN = {urls: "", username: "", credential: ""};
+const OPTS = TURN.urls ? {config: {iceServers: [TURN], iceTransportPolicy: "relay"}} : {};
+const blocked = new Set();
+let callCode;
+let callKey, key, peer, room, since, stream, dummy, audio, painter, facing = "user";
 
 const status = t => $("status").textContent = t;
 const myName = () => $("name").value.trim() || "بی‌نام";
@@ -109,6 +124,13 @@ function notice(text) {
   $("log").append(d);
   d.scrollIntoView();
 }
+function codeNotice(name, code) {
+  notice(name + " تماس ساخت. رمز تماس: " + code);
+  const b = document.createElement("button");
+  b.textContent = "کپی";
+  b.onclick = () => navigator.clipboard.writeText(code).then(() => b.textContent = "کپی شد");
+  $("log").lastChild.append(b);
+}
 function media(blob) {
   const el = document.createElement(blob.type.startsWith("video/") ? "video" : "img");
   el.src = URL.createObjectURL(blob);
@@ -139,6 +161,7 @@ setInterval(tick, 1000);
 tick();
 
 function wire(c) {
+  if (blocked.has(c.peer)) return c.close();
   if (peers.has(c.peer) && peers.get(c.peer).ok) return c.close();
   const x = {c, ok: false, name: ""};
   peers.set(c.peer, x);
@@ -148,6 +171,10 @@ function wire(c) {
       const m = JSON.parse(dec.decode(await unlock(packet.head)));
       if (m.from !== c.peer) return;
       if (m.hello) {
+        if (!x.ok && !confirm(m.name + " می‌خواهد وارد شود. او را می‌شناسید؟")) {
+          blocked.add(c.peer);
+          return c.close();
+        }
         if (!x.ok) notice(m.name + " وارد گفتگو شد");
         x.ok = true;
         x.name = m.name;
@@ -156,10 +183,14 @@ function wire(c) {
         $("startCall").hidden = false;
         status("وصل شد.");
         if (peer.id === room) send(x, {peers: ready().map(y => y.c.peer).filter(id => id !== c.peer)});
+        if (callCode && stream) send(x, {call: "code", code: callCode});
         if (m.inCall && !stream) status(m.name + " در تماس است؛ دکمه‌ی تماس را بزنید.");
       } else if (!x.ok) return;
       else if (m.peers) m.peers.forEach(connect);
-      else if (m.call) onCall(x, m.call);
+      else if (m.call) {
+        if (m.call !== "code") await onCall(x, m.call, m.proof);
+        else if (!stream && callCode !== m.code) { callCode = m.code; codeNotice(x.name, m.code); }
+      }
       else if (m.bye) c.close();
       else if (m.url) show(remote(m.url), false, x.name);
       else if (packet.body) show(media(new Blob([await unlock(packet.body)], {type: m.type})), false, x.name);
@@ -181,11 +212,11 @@ function connect(id) {
 }
 
 function open(id) {
-  peer = id ? new Peer(id) : new Peer();
+  peer = id ? new Peer(id, OPTS) : new Peer(undefined, OPTS);
   peer.on("connection", wire);
   peer.on("call", call => {
     const x = peers.get(call.peer);
-    if (!x?.ok || !stream) return call.close();
+    if (!x?.ok || !x.callOk || !stream) return call.close();
     call.answer(stream);
     attachCall(x, call);
   });
@@ -206,6 +237,7 @@ $("go").onclick = async () => {
   const password = $("pass").value.trim();
   if (password.length < 12) return status("رمز باید حداقل ۱۲ حرف باشد.");
   $("go").disabled = true;
+  $("mark").textContent = myName();
   status("در حال آماده‌سازی...");
   room = Array.from(new Uint8Array(await derive(password, "room-id")).slice(0, 16), b => b.toString(16).padStart(2, "0")).join("");
   key = await crypto.subtle.importKey("raw", await derive(password, "chat:" + room), "AES-GCM", false, ["encrypt", "decrypt"]);
@@ -268,16 +300,50 @@ function makeDummy() {
   return {audio: audio.createMediaStreamDestination().stream.getAudioTracks()[0],
           video: canvas.captureStream(2).getVideoTracks()[0]};
 }
+async function proof(text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({name: "AES-GCM", iv}, callKey, enc.encode(text));
+  return [Array.from(iv), Array.from(new Uint8Array(data))];
+}
+async function readProof(p) {
+  try {
+    return dec.decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: new Uint8Array(p[0])}, callKey, new Uint8Array(p[1])));
+  } catch { return null; }
+}
+const print = d => d?.sdp.match(/a=fingerprint:\S+ (\S+)/)?.[1].toUpperCase();
+async function sendPrint(x, call) {
+  for (let i = 0; i < 50 && x.media === call; i++) {
+    const pc = call.peerConnection;
+    if (pc?.localDescription && pc.remoteDescription)
+      return send(x, {call: "print", proof: await proof(peer.id + "|" + print(pc.localDescription))});
+    await new Promise(r => setTimeout(r, 200));
+  }
+}
 function attachCall(x, call) {
+  x.verified = false;
+  sendPrint(x, call);
+  setTimeout(() => { if (x.media === call && !x.verified) call.close(); }, 15000);
   x.media = call;
   call.on("stream", s => { if (x.media === call) tile(x.c.peer, s, x.name); });
   call.on("close", () => { if (x.media === call) { x.media = null; removeTile(x.c.peer); } });
 }
-function onCall(x, type) {
+async function onCall(x, type, p) {
   if (type === "end") { x.media?.close(); x.media = null; return removeTile(x.c.peer); }
-  if (!stream) return status(x.name + " تماس را شروع کرد؛ دکمه‌ی تماس را بزنید.");
-  if (type === "join") send(x, {call: "here"});
-  if (peer.id < x.c.peer && !x.media) attachCall(x, peer.call(x.c.peer, stream));
+  if (!stream) return;
+  const text = await readProof(p);
+  if (text === null) return status("رمز تماس " + x.name + " با شما یکی نیست.");
+  if (type === "print") {
+    const pc = x.media?.peerConnection;
+    x.verified = text === x.c.peer + "|" + print(pc?.remoteDescription);
+    if (!x.verified) { x.media?.close(); status("تماس تأیید نشد و قطع شد."); }
+    return;
+  }
+  if (text !== x.c.peer) return;
+  x.callOk = true;
+  if (type === "join") send(x, {call: "here", proof: await proof(peer.id)});
+  if (peer.id < x.c.peer) setTimeout(() => {
+    if (stream && !x.media) attachCall(x, peer.call(x.c.peer, stream));
+  }, 1500);
 }
 function openCall() {
   $("call").hidden = false;
@@ -289,13 +355,28 @@ function minimize() {
   $("callbar").hidden = !stream;
 }
 $("startCall").onclick = () => {
+  if (stream) return openCall();
   if (!ready().length) return status("اول باید کسی وصل شود، بعد تماس بگیرید.");
-  if (!stream) {
-    dummy = makeDummy();
-    stream = new MediaStream([dummy.audio, dummy.video]);
-    tile("me", stream, "شما", true);
-    all({call: "join"});
+  if (!callCode) {
+    const abc = "abcdefghjkmnpqrstuvwxyz23456789";
+    callCode = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => abc[n % abc.length]).join("");
+    codeNotice(myName(), callCode);
+    all({call: "code", code: callCode});
   }
+  $("codebox").hidden = false;
+};
+$("codeNo").onclick = () => { $("codebox").hidden = true; $("codeIn").value = ""; };
+$("codeOk").onclick = async () => {
+  if (stream) return;
+  if ($("codeIn").value.trim().toLowerCase() !== callCode) return status("رمز تماس اشتباه است.");
+  $("codeOk").disabled = true;
+  dummy = makeDummy();  // باید پیش از انتظار، با لمس کاربر ساخته شود
+  callKey = await crypto.subtle.importKey("raw", await derive(callCode, "call:" + room), "AES-GCM", false, ["encrypt", "decrypt"]);
+  stream = new MediaStream([dummy.audio, dummy.video]);
+  tile("me", stream, "شما", true);
+  $("codeNo").onclick();
+  $("codeOk").disabled = false;
+  all({call: "join", proof: await proof(peer.id)});
   openCall();
 };
 $("callbar").onclick = openCall;
@@ -346,7 +427,7 @@ function endCall() {
   dummy.audio.stop(); dummy.video.stop();
   clearInterval(painter);
   audio.close();
-  stream = null;
+  stream = callKey = null;
   $("grid").replaceChildren();
   labels();
   minimize();
@@ -354,12 +435,13 @@ function endCall() {
 $("end").onclick = () => { endCall(); history.back(); };
 $("hang").onclick = e => { e.stopPropagation(); endCall(); };
 
+document.addEventListener("visibilitychange", () => document.body.classList.toggle("away", document.hidden));
 // ---------- پاک‌سازی ----------
 function wipe() {
   endCall();
   if (peer) peer.destroy();
   peers.clear();
-  key = null;
+  key = callKey = null;
   $("log").replaceChildren();
   $("msg").value = $("name").value = $("pass").value = "";
 }
