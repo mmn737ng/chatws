@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090909">
 <title>Chat by MMN</title>
 <style>
 *{box-sizing:border-box}
@@ -13,33 +14,46 @@ header{height:68px;padding:12px 22px;border-bottom:1px solid #252525;display:fle
 .logo{font-size:21px;font-weight:bold;letter-spacing:1px}
 .logo span{color:#a51e32}
 .status{font-size:12px;color:#c34a59}
-main{flex:1;overflow:auto;padding:20px;width:100%;max-width:1500px;margin:auto}
+main{flex:1;overflow:auto;padding:20px;width:100%;max-width:1600px;margin:auto}
 .panel{background:#151515;border:1px solid #292929;border-radius:13px;padding:20px;margin-bottom:15px}
-input,button{font:inherit}
-input{background:#0d0d0d;border:1px solid #333;color:white;padding:13px;border-radius:9px;width:100%;margin:7px 0;outline:none}
-input:focus{border-color:#922033}
-button{border:0;border-radius:9px;padding:12px 17px;background:#811b2b;color:white;font-weight:bold;cursor:pointer}
+input,button,select{font:inherit}
+input,select{background:#0d0d0d;border:1px solid #333;color:white;padding:13px;border-radius:9px;width:100%;margin:7px 0;outline:none}
+input:focus,select:focus{border-color:#922033}
+button{border:0;border-radius:9px;padding:12px 16px;background:#811b2b;color:white;font-weight:bold;cursor:pointer}
 button.secondary{background:#252525;color:#eee}
-button:disabled{opacity:.5}
+button.danger{background:#52151f}
+button:disabled{opacity:.5;cursor:not-allowed}
 .hidden{display:none!important}
+small{color:#888}
 #messages{display:flex;flex-direction:column;gap:12px;padding:12px 0}
-.msg{max-width:min(75%,650px);background:#202020;padding:12px 15px;border-radius:12px;align-self:flex-start;overflow-wrap:anywhere}
+.msg{max-width:min(78%,700px);background:#202020;padding:12px 15px;border-radius:12px;align-self:flex-start;overflow-wrap:anywhere;cursor:pointer}
 .msg.mine{align-self:flex-end;background:#701b28}
-.msg img,.msg video{max-width:100%;max-height:360px;border-radius:8px;margin-top:8px}
-.sender{font-size:11px;color:#e99aa5;margin-bottom:6px}
+.msg .sender{font-size:11px;color:#e99aa5;margin-bottom:6px}
+.msg .body{white-space:pre-wrap;overflow-wrap:anywhere}
+.msg img,.msg video{max-width:100%;max-height:380px;border-radius:8px;margin-top:8px;cursor:zoom-in}
+.msg audio{max-width:100%;margin-top:8px}
+.msg a{color:#ffc1ca}
+.msg .reply{border-left:3px solid #c34a59;padding:6px 9px;margin-bottom:8px;background:#111;border-radius:5px;font-size:12px;color:#bbb}
+.msg .meta{font-size:10px;color:#aaa;margin-top:7px}
 footer{padding:12px 18px;border-top:1px solid #292929;background:#121212;width:100%}
-.composer{display:flex;gap:9px;align-items:center;max-width:1500px;margin:auto;direction:ltr}
+.composer{display:flex;gap:8px;align-items:center;max-width:1600px;margin:auto;direction:ltr}
 .composer input{flex:1;min-width:0;margin:0}
 #sendBtn{order:3;min-width:48px}
 #fileBtn{order:2}
 #messageInput{order:1}
-.actions{display:flex;gap:8px;max-width:1500px;margin:10px auto 0;flex-wrap:wrap}
+.actions{display:flex;gap:8px;max-width:1600px;margin:10px auto 0;flex-wrap:wrap}
 .actions button{flex:1}
 #notice{font-size:12px;color:#888;text-align:center;padding:8px}
 #roomDisplay{font-size:23px;color:#d64b5d;letter-spacing:3px}
 #callArea{background:#111;border:1px solid #333;border-radius:12px;padding:12px;margin:12px 0}
 .videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
-video{width:100%;max-height:360px;background:#050505;border-radius:10px}
+.videos video{width:100%;max-height:360px;background:#050505;border-radius:10px}
+#membersPanel{display:flex;gap:8px;flex-wrap:wrap}
+.member{background:#202020;padding:7px 11px;border-radius:20px;font-size:12px}
+#replyBar{background:#29151a;border-left:3px solid #b52a40;padding:9px;margin:8px 0;border-radius:5px;display:flex;justify-content:space-between;align-items:center;font-size:12px}
+#preview{max-width:220px;max-height:160px;border-radius:8px}
+#mediaViewer{position:fixed;inset:0;background:#000e;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px}
+#mediaViewer img,#mediaViewer video{max-width:95vw;max-height:90vh}
 @media(min-width:900px){main{padding:25px 35px}footer{padding:16px 35px}}
 </style>
 </head>
@@ -49,61 +63,95 @@ video{width:100%;max-height:360px;background:#050505;border-radius:10px}
  <div class="logo">CHAT <span>BY MMN</span></div>
  <div style="text-align:right">
   <div class="status" id="status">● READY</div>
-  <div id="members" style="font-size:12px;color:#888">0 members</div>
+  <div id="membersCount" style="font-size:12px;color:#888">0 members</div>
  </div>
 </header>
 
 <main>
 <section id="welcome">
  <div class="panel">
-  <h3>Create a room</h3>
+  <h3>Create a private room</h3>
+  <p><small>A random room password will be generated.</small></p>
   <button style="width:100%" onclick="createRoom()">Create room</button>
  </div>
  <div class="panel">
   <h3>Join a room</h3>
-  <input id="roomCode" inputmode="numeric" maxlength="20" placeholder="Room password (6+ digits)">
+  <input id="roomCodeInput" inputmode="numeric" placeholder="Room password (6+ digits)" maxlength="20">
   <button style="width:100%" onclick="joinRoom()">Join room</button>
  </div>
- <div id="notice">Private chat room</div>
+ <div id="notice">Private temporary chat</div>
 </section>
 
 <section id="chat" class="hidden">
- <div class="panel" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+ <div class="panel" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
   <div>
-   <small style="color:#888">ROOM PASSWORD</small>
+   <small>ROOM PASSWORD</small>
    <div id="roomDisplay"></div>
+  </div>
+  <div style="text-align:right">
+   <small>SESSION TIME</small>
+   <div id="timer" style="font-size:18px">00:00</div>
   </div>
   <button class="secondary" onclick="copyCode()">Copy code</button>
  </div>
 
- <div id="callArea" class="hidden">
+ <div class="panel">
   <div style="display:flex;justify-content:space-between;align-items:center">
+   <b>Members</b><small id="memberCountText">0 online</small>
+  </div>
+  <div id="membersPanel" style="margin-top:12px"></div>
+  <div id="callTargetArea" class="hidden" style="margin-top:12px">
+   <small>Choose a member to call</small>
+   <select id="callTarget"></select>
+  </div>
+ </div>
+
+ <div id="callArea" class="hidden">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
    <b id="callTitle">Call</b>
-   <button class="secondary" onclick="endCall()">End call</button>
+   <button class="danger" onclick="endCall()">End call</button>
   </div>
   <div class="videos">
    <div><small>YOU</small><video id="localVideo" autoplay muted playsinline></video></div>
    <div><small>REMOTE</small><video id="remoteVideo" autoplay playsinline></video></div>
   </div>
  </div>
+
  <div id="messages"></div>
 </section>
 </main>
 
 <footer id="chatFooter" class="hidden">
+ <div id="replyBar" class="hidden">
+  <span id="replyText"></span>
+  <button class="secondary" onclick="cancelReply()">Cancel</button>
+ </div>
+ <div id="photoPreview" class="hidden">
+  <img id="preview" alt="Photo preview">
+  <button class="secondary" onclick="cancelPhoto()">Cancel photo</button>
+  <button onclick="confirmPhoto()">Send photo</button>
+ </div>
  <div class="composer">
   <input id="messageInput" placeholder="Type a message..." onkeydown="if(event.key==='Enter')sendText()">
-  <button class="secondary" id="fileBtn" onclick="document.getElementById('file').click()">＋</button>
+  <button class="secondary" id="fileBtn" title="Attach file" onclick="$('fileInput').click()">＋</button>
   <button id="sendBtn" onclick="sendText()">➤</button>
  </div>
- <input id="file" type="file" accept="image/*,video/*" hidden onchange="sendFile(this.files[0]);this.value=''">
+ <input id="fileInput" type="file" accept="image/*,video/*" hidden onchange="sendFile(this.files[0]);this.value=''">
+ <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden onchange="previewPhoto(this.files[0]);this.value=''">
  <div class="actions">
+  <button class="secondary" onclick="$('cameraInput').click()">📷 Camera photo</button>
+  <button class="secondary" onclick="toggleRecording()" id="recordBtn">🎙 Voice message</button>
   <button class="secondary" onclick="startCall(false)">Voice call</button>
   <button onclick="startCall(true)">Video call</button>
-  <button class="secondary" onclick="leaveRoom()">Leave room</button>
+  <button class="danger" onclick="leaveRoom()">Leave room</button>
  </div>
- <div id="notice">Messages, photos and videos</div>
+ <div id="notice">Messages and media are temporary.</div>
 </footer>
+</div>
+
+<div id="mediaViewer" class="hidden" onclick="closeViewer()">
+ <button style="position:absolute;top:20px;right:20px">Close ✕</button>
+ <div id="viewerContent"></div>
 </div>
 
 <script>
@@ -113,7 +161,7 @@ const CDN=[
 ];
 function loadPeer(i=0){
  if(window.Peer)return Promise.resolve();
- if(i>=CDN.length)return Promise.reject();
+ if(i>=CDN.length)return Promise.reject(Error("PeerJS unavailable"));
  return new Promise((resolve,reject)=>{
   const s=document.createElement("script");
   s.src=CDN[i];
@@ -123,188 +171,344 @@ function loadPeer(i=0){
  });
 }
 
-let peer=null,host=false,roomCode="",connections=[];
-let call=null,localStream=null,remoteStream=null;
-let incomingCall=null;
-let fileParts={};
 const $=id=>document.getElementById(id);
+let peer=null,host=false,roomCode="",hostId="";
+let connections=new Map(),myId="",myName="Member";
+let fileParts={},objectUrls=new Set(),messageIds=new Map();
+let replyTo=null,photoFile=null,recorder=null,recordChunks=[];
+let call=null,incomingCall=null,localStream=null,remoteStream=null;
+let sessionStart=0,timerInterval=null,leaving=false;
+let roomClosed=false;
 
 function status(t){$("status").textContent="● "+t}
-function count(){
- $("members").textContent=(host?connections.filter(c=>c.open).length+1:2)+" members";
-}
+function makeId(){return Date.now()+"-"+Math.random().toString(36).slice(2,10)}
+function randomCode(){return String(Math.floor(100000+Math.random()*900000000))}
 function showChat(){
  $("welcome").classList.add("hidden");
  $("chat").classList.remove("hidden");
  $("chatFooter").classList.remove("hidden");
  $("roomDisplay").textContent=roomCode;
+ sessionStart=Date.now();
+ timerInterval=setInterval(()=>{
+  const s=Math.floor((Date.now()-sessionStart)/1000);
+  $("timer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+ },1000);
 }
-function addMessage(sender,text,mine=false){
- const d=document.createElement("div");
- d.className="msg"+(mine?" mine":"");
- const n=document.createElement("div");n.className="sender";n.textContent=sender;
- const b=document.createElement("div");b.textContent=text;
- d.append(n,b);$("messages").append(d);
- d.scrollIntoView({block:"end"});
+function formatTime(){return new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}
+function registerConnection(c){
+ connections.set(c.peer,c);
+ c.on("open",()=>{
+  c.send({type:"hello",id:myId,name:myName});
+  updateMembers();
+ });
+ c.on("data",d=>handleData(c,d));
+ c.on("close",()=>{
+  connections.delete(c.peer);
+  updateMembers();
+  if(!host&&connections.size===0&&!leaving){
+   status("Connection lost");
+  }
+ });
+ c.on("error",()=>{});
 }
-function makePeer(id){
- return new Promise((resolve,reject)=>{
-  peer=new Peer(id);
-  peer.on("open",resolve);
-  peer.on("error",reject);
-  peer.on("connection",c=>{
-   if(!host)return;
-   connections.push(c);setupConnection(c);count();
-  });
-  peer.on("call",incoming=>{
-   incomingCall=incoming;
-   if(!localStream){
-    const accept=confirm("Incoming call. Accept?");
-    if(accept)acceptCall();
-    else incoming.close();
-   }else incoming.answer(localStream);
-  });
-  peer.on("disconnected",()=>status("Server disconnected"));
+function updateMembers(){
+ const list=[{id:myId,name:"You"}];
+ if(host)connections.forEach((c,id)=>{if(c.open)list.push({id,name:clientNames[id]||"Member"})});
+ else list.push({id:hostId,name:"Host"});
+ $("membersCount").textContent=list.length+" members";
+ $("memberCountText").textContent=list.length+" online";
+ $("membersPanel").innerHTML="";
+ list.forEach(m=>{
+  const e=document.createElement("span");e.className="member";
+  e.textContent="● "+m.name;
+  $("membersPanel").append(e);
+ });
+ $("callTargetArea").classList.toggle("hidden",!host||list.length<2);
+ $("callTarget").innerHTML="";
+ if(host)list.filter(m=>m.id!==myId).forEach(m=>{
+  const o=document.createElement("option");o.value=m.id;o.textContent=m.name;
+  $("callTarget").append(o);
  });
 }
+let clientNames={};
+
 async function createRoom(){
  try{
-  status("Loading connection library...");
+  status("Loading connection...");
   await loadPeer();
   host=true;
-  for(let i=0;i<5;i++){
-   roomCode=String(Math.floor(100000+Math.random()*900000000000));
+  let success=false;
+  for(let i=0;i<8;i++){
+   roomCode=randomCode();
    try{
-    await makePeer("mmn-room-"+roomCode);
-    showChat();count();status("Room ready");
-    addMessage("SYSTEM","Room created. Share your password.");
-    return;
+    await new Promise((resolve,reject)=>{
+     peer=new Peer("mmn-room-"+roomCode);
+     peer.on("open",id=>{myId=id;hostId=id;resolve()});
+     peer.on("error",reject);
+    });
+    success=true;break;
    }catch(e){if(peer)peer.destroy();peer=null}
   }
-  throw Error("Could not create room");
- }catch(e){host=false;status("Connection error");alert("Could not load or connect to PeerJS. Check your internet connection.");}
+  if(!success)throw Error("Room creation failed");
+  peer.on("connection",c=>{
+   registerConnection(c);
+  });
+  peer.on("call",receiveCall);
+  showChat();updateMembers();status("Room ready");
+  addMessage("SYSTEM","Room created. Share your password.",false);
+ }catch(e){
+  host=false;status("Connection error");
+  alert("Could not create room. Check your internet connection.");
+ }
 }
 async function joinRoom(){
- roomCode=$("roomCode").value.trim();
+ roomCode=$("roomCodeInput").value.trim();
  if(!/^\d{6,}$/.test(roomCode)){alert("Password must contain at least 6 digits.");return}
  try{
-  status("Loading...");
+  status("Connecting...");
   await loadPeer();
   peer=new Peer();
-  peer.on("open",()=>{
-   const c=peer.connect("mmn-room-"+roomCode,{reliable:true});
-   connections=[c];setupConnection(c);
+  peer.on("open",id=>{
+   myId=id;hostId="mmn-room-"+roomCode;
+   const c=peer.connect(hostId,{reliable:true});
+   registerConnection(c);
    c.on("open",()=>{
-    showChat();status("Connected");count();
-    addMessage("SYSTEM","You joined the room.");
+    showChat();updateMembers();status("Connected");
+    addMessage("SYSTEM","You joined the room.",false);
    });
-   c.on("error",()=>alert("Connection failed. Check the room password."));
   });
-  peer.on("call",incoming=>{
-   incomingCall=incoming;
-   if(!localStream){
-    if(confirm("Incoming call. Accept?"))acceptCall();
-    else incoming.close();
-   }else incoming.answer(localStream);
+  peer.on("call",receiveCall);
+  peer.on("error",e=>{
+   status("Connection error");
+   alert("Connection failed: "+e.type);
   });
-  peer.on("error",e=>{status("Connection error");alert("Connection failed: "+e.type)});
- }catch(e){status("Library error");alert("Could not load PeerJS. Check your internet connection.");}
+ }catch(e){status("Library error");alert("PeerJS could not load.");}
 }
-function setupConnection(c){
- c.on("data",d=>{
-  if(d.type==="text"){addMessage(d.sender||"MEMBER",d.text);if(host)broadcast(d,c)}
-  if(d.type==="file"){receiveFile(d);if(host)broadcast(d,c)}
- });
- c.on("close",()=>{
-  connections=connections.filter(x=>x!==c);count();
-  if(!host){clearChat();status("Disconnected")}
- });
+
+function handleData(c,d){
+ if(!d||!d.type)return;
+ if(d.type==="hello"){
+  if(host){
+   clientNames[c.peer]=d.name||"Member";
+   c.send({type:"welcome",hostId:myId});
+   updateMembers();
+   broadcast({type:"members",names:Array.from(connections.keys()).map(id=>clientNames[id]||"Member")});
+  }
+ }
+ if(d.type==="welcome"&&!host){
+  hostId=d.hostId;
+ }
+ if(d.type==="members")updateMembers();
+ if(d.type==="text"){
+  addMessage(d.sender||"Member",d.text,false,d.id,d.reply);
+  if(host)broadcast(d,c);
+  sendAck(d.id);
+ }
+ if(d.type==="file"){
+  receiveFile(d,false);
+  if(host)broadcast(d,c);
+ }
+ if(d.type==="ack"){
+  const el=document.querySelector('[data-message-id="'+CSS.escape(d.id)+'"] .meta');
+  if(el)el.textContent="Delivered";
+ }
+ if(d.type==="read"){
+  const el=document.querySelector('[data-message-id="'+CSS.escape(d.id)+'"] .meta');
+  if(el)el.textContent="Read";
+ }
 }
 function broadcast(data,except){
- connections.forEach(c=>{if(c!==except&&c.open){try{c.send(data)}catch(e){}}});
+ connections.forEach((c)=>{if(c!==except&&c.open){try{c.send(data)}catch(e){}}});
+}
+function sendAck(id){
+ if(!id)return;
+ if(host)broadcast({type:"ack",id});
+ else{
+  const c=connections.get(hostId);
+  if(c&&c.open)c.send({type:"ack",id});
+ }
+}
+function sendRead(id){
+ if(host)broadcast({type:"read",id});
+ else{
+  const c=connections.get(hostId);
+  if(c&&c.open)c.send({type:"read",id});
+ }
 }
 function sendPacket(d){
  if(host){
-  if(d.type==="text")addMessage("YOU",d.text,true);
+  if(d.type==="text")addMessage("You",d.text,true,d.id,d.reply);
   if(d.type==="file")receiveFile(d,true);
   broadcast(d);
  }else{
-  const c=connections.find(x=>x.open);
-  if(!c){alert("Not connected");return}
+  const c=connections.get(hostId)||Array.from(connections.values()).find(x=>x.open);
+  if(!c||!c.open){alert("Not connected");return}
   c.send(d);
-  if(d.type==="text")addMessage("YOU",d.text,true);
+  if(d.type==="text")addMessage("You",d.text,true,d.id,d.reply);
   if(d.type==="file")receiveFile(d,true);
  }
 }
 function sendText(){
- const t=$("messageInput").value.trim();if(!t)return;
- sendPacket({type:"text",text:t,sender:"MEMBER"});
+ const text=$("messageInput").value.trim();
+ if(!text)return;
+ const d={type:"text",id:makeId(),text,sender:"Member",reply:replyTo};
+ sendPacket(d);
  $("messageInput").value="";
+ cancelReply();
 }
+function addMessage(sender,text,mine=false,id=null,reply=null){
+ const div=document.createElement("div");
+ div.className="msg"+(mine?" mine":"");
+ if(id)div.dataset.messageId=id;
+ const n=document.createElement("div");n.className="sender";n.textContent=sender;
+ div.append(n);
+ if(reply){
+  const r=document.createElement("div");r.className="reply";
+  r.textContent="Reply: "+reply.text;
+  div.append(r);
+ }
+ const b=document.createElement("div");b.className="body";b.textContent=text;
+ div.append(b);
+ const meta=document.createElement("div");meta.className="meta";
+ meta.textContent=mine?"Sent · "+formatTime():formatTime();
+ div.append(meta);
+ div.onclick=e=>{
+  if(e.target.closest("img,video,audio,a"))return;
+  replyTo={text:String(text).slice(0,120),id:id};
+  $("replyText").textContent="Replying to: "+replyTo.text;
+  $("replyBar").classList.remove("hidden");
+  $("messageInput").focus();
+ };
+ $("messages").append(div);
+ div.scrollIntoView({block:"end"});
+ if(!mine&&id)sendRead(id);
+}
+function cancelReply(){replyTo=null;$("replyBar").classList.add("hidden")}
+
 async function sendFile(file){
  if(!file)return;
- if(file.size>25*1024*1024){alert("Maximum file size is 25 MB");return}
- const id=Date.now()+"-"+Math.random();
- const bytes=new Uint8Array(await file.arrayBuffer());
- const size=12000,total=Math.ceil(bytes.length/size);
+ if(file.size>25*1024*1024){alert("Maximum file size is 25 MB.");return}
+ await transmitFile(file);
+}
+async function transmitFile(file){
+ const id=makeId(),bytes=new Uint8Array(await file.arrayBuffer());
+ const chunkSize=12000,total=Math.ceil(bytes.length/chunkSize);
  for(let i=0;i<total;i++){
-  const part=bytes.subarray(i*size,Math.min((i+1)*size,bytes.length));
-  let binary="";for(let j=0;j<part.length;j++)binary+=String.fromCharCode(part[j]);
+  const part=bytes.subarray(i*chunkSize,Math.min((i+1)*chunkSize,bytes.length));
+  let binary="";
+  for(let j=0;j<part.length;j++)binary+=String.fromCharCode(part[j]);
   sendPacket({type:"file",id,index:i,total,name:file.name,mime:file.type,content:btoa(binary)});
  }
- addMessage("SYSTEM","File sent: "+file.name);
 }
 function receiveFile(d,mine=false){
- if(!fileParts[d.id])fileParts[d.id]={chunks:new Array(d.total),received:0,name:d.name,mime:d.mime,total:d.total};
+ if(!fileParts[d.id])fileParts[d.id]={chunks:new Array(d.total),received:0,name:d.name,mime:d.mime,total:d.total,mine};
  const f=fileParts[d.id];
  if(!f.chunks[d.index]){f.chunks[d.index]=d.content;f.received++}
  if(f.received!==f.total)return;
  const raw=atob(f.chunks.join(""));
  const bytes=new Uint8Array(raw.length);
  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
- const url=URL.createObjectURL(new Blob([bytes],{type:f.mime}));
- const d1=document.createElement("div");d1.className="msg"+(mine?" mine":"");
+ const blob=new Blob([bytes],{type:f.mime});
+ const url=URL.createObjectURL(blob);objectUrls.add(url);
+ const div=document.createElement("div");div.className="msg"+(mine?" mine":"");
  const label=document.createElement("div");label.className="sender";label.textContent=mine?"YOUR FILE":"RECEIVED FILE";
- const name=document.createElement("div");name.textContent=f.name;d1.append(label,name);
- if(f.mime.startsWith("image/")){const im=document.createElement("img");im.src=url;d1.append(im)}
- else if(f.mime.startsWith("video/")){const v=document.createElement("video");v.src=url;v.controls=true;d1.append(v)}
- else{const a=document.createElement("a");a.href=url;a.download=f.name;a.textContent="Download";d1.append(a)}
- $("messages").append(d1);d1.scrollIntoView();
+ const name=document.createElement("div");name.textContent=f.name;div.append(label,name);
+ if(f.mime.startsWith("image/")){
+  const im=document.createElement("img");im.src=url;im.onclick=()=>openViewer(url,"image");div.append(im);
+ }else if(f.mime.startsWith("video/")){
+  const v=document.createElement("video");v.src=url;v.controls=true;v.onclick=()=>openViewer(url,"video");div.append(v);
+ }else if(f.mime.startsWith("audio/")){
+  const a=document.createElement("audio");a.src=url;a.controls=true;div.append(a);
+ }else{
+  const a=document.createElement("a");a.href=url;a.download=f.name;a.textContent="Download file";div.append(a);
+ }
+ $("messages").append(div);div.scrollIntoView();
  delete fileParts[d.id];
 }
+function previewPhoto(file){
+ if(!file)return;
+ if(file.size>15*1024*1024){alert("Photo is too large.");return}
+ photoFile=file;
+ const url=URL.createObjectURL(file);objectUrls.add(url);
+ $("preview").src=url;$("photoPreview").classList.remove("hidden");
+}
+function cancelPhoto(){
+ $("photoPreview").classList.add("hidden");photoFile=null;
+ $("preview").src="";
+}
+async function confirmPhoto(){
+ if(!photoFile)return;
+ const f=photoFile;cancelPhoto();await transmitFile(f);
+}
+function openViewer(url,type){
+ const v=$("viewerContent");v.innerHTML="";
+ const el=document.createElement(type==="video"?"video":"img");
+ el.src=url;if(type==="video")el.controls=true;
+ v.append(el);$("mediaViewer").classList.remove("hidden");
+}
+function closeViewer(){$("mediaViewer").classList.add("hidden");$("viewerContent").innerHTML=""}
 
-/* Voice/video calling: only activated by the call buttons */
+async function toggleRecording(){
+ if(recorder&&recorder.state==="recording"){recorder.stop();return}
+ if(!navigator.mediaDevices?.getUserMedia){alert("Microphone requires HTTPS.");return}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  recordChunks=[];
+  recorder=new MediaRecorder(stream);
+  recorder.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data)};
+  recorder.onstop=async()=>{
+   stream.getTracks().forEach(t=>t.stop());
+   const blob=new Blob(recordChunks,{type:recorder.mimeType||"audio/webm"});
+   const ext=blob.type.includes("mp4")?"mp4":"webm";
+   await transmitFile(new File([blob],"voice-message."+ext,{type:blob.type}));
+   $("recordBtn").textContent="🎙 Voice message";
+  };
+  recorder.start();
+  $("recordBtn").textContent="■ Stop recording";
+ }catch(e){alert("Microphone access failed: "+e.message)}
+}
+
+/* Calls are independent from chat media permissions */
 async function startCall(video){
  if(!peer){alert("Join or create a room first.");return}
- if(!navigator.mediaDevices?.getUserMedia){
-  alert("Camera and microphone require HTTPS. Open the site using GitHub Pages.");return;
+ if(!navigator.mediaDevices?.getUserMedia){alert("Calls require HTTPS.");return}
+ if(host){
+  const target=$("callTarget").value;
+  if(!target){alert("Choose an online member first.");return}
+  await placeCall(target,video);
+ }else{
+  await placeCall(hostId,video);
  }
+}
+async function placeCall(target,video){
  try{
-  localStream=await navigator.mediaDevices.getUserMedia({
-   audio:true,video:video?{facingMode:"user"}:false
-  });
+  localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:"user"}:false});
   $("localVideo").srcObject=localStream;
   $("localVideo").style.display=video?"block":"none";
   $("callTitle").textContent=video?"Video call":"Voice call";
   $("callArea").classList.remove("hidden");
-  const remoteId=host?null:"mmn-room-"+roomCode;
-  if(remoteId){
-   call=peer.call(remoteId,localStream);
-   attachCall(call);
-  }else{
-   alert("Your microphone is ready. Ask a guest to call you to establish the connection.");
-  }
- }catch(e){alert("Could not access camera or microphone: "+e.message);endCall()}
+  call=peer.call(target,localStream,{metadata:{video}});
+  attachCall(call);
+ }catch(e){alert("Camera/microphone unavailable: "+e.message);endCall()}
 }
-function acceptCall(){
+function receiveCall(c){
+ incomingCall=c;
+ const video=!!(c.metadata&&c.metadata.video);
+ const accepted=confirm((video?"Video":"Voice")+" call incoming. Accept?");
+ if(!accepted){c.close();incomingCall=null;return}
+ acceptIncoming(video);
+}
+async function acceptIncoming(video){
  if(!incomingCall)return;
- navigator.mediaDevices.getUserMedia({audio:true,video:true}).then(stream=>{
-  localStream=stream;
-  $("localVideo").srcObject=stream;
+ try{
+  localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:"user"}:false});
+  $("localVideo").srcObject=localStream;
+  $("localVideo").style.display=video?"block":"none";
+  $("callTitle").textContent=video?"Video call":"Voice call";
   $("callArea").classList.remove("hidden");
-  incomingCall.answer(stream);
+  incomingCall.answer(localStream);
   attachCall(incomingCall);
- }).catch(e=>alert("Could not access microphone/camera: "+e.message));
+ }catch(e){alert("Could not access camera/microphone: "+e.message);incomingCall.close();endCall()}
 }
 function attachCall(c){
  call=c;
@@ -321,29 +525,43 @@ function endCall(){
  if(localStream)localStream.getTracks().forEach(t=>t.stop());
  if(remoteStream)remoteStream.getTracks().forEach(t=>t.stop());
  localStream=null;remoteStream=null;
- $("localVideo").srcObject=null;
- $("remoteVideo").srcObject=null;
+ $("localVideo").srcObject=null;$("remoteVideo").srcObject=null;
  $("callArea").classList.add("hidden");
 }
+
 function copyCode(){
- navigator.clipboard.writeText(roomCode).then(()=>alert("Copied")).catch(()=>alert(roomCode));
+ navigator.clipboard.writeText(roomCode).then(()=>alert("Room code copied")).catch(()=>alert(roomCode));
 }
-function clearChat(){
- $("messages").innerHTML="";fileParts={};
-}
-function leaveRoom(){
- endCall();
- if(peer)peer.destroy();
- peer=null;connections=[];
+function cleanupLocal(){
  clearChat();
+ objectUrls.forEach(u=>URL.revokeObjectURL(u));objectUrls.clear();
+ fileParts={};
+ $("membersPanel").innerHTML="";
+ if(timerInterval)clearInterval(timerInterval);
+}
+function clearChat(){$("messages").innerHTML="";fileParts={}}
+function leaveRoom(){
+ if(leaving)return;
+ leaving=true;
+ endCall();
+ if(recorder&&recorder.state==="recording")recorder.stop();
+ if(peer){try{peer.destroy()}catch(e){}}
+ peer=null;
+ connections.clear();
+ cleanupLocal();
  $("chat").classList.add("hidden");
  $("chatFooter").classList.add("hidden");
  $("welcome").classList.remove("hidden");
- host=false;roomCode="";
- status("You left the room");count();
+ host=false;roomCode="";hostId="";myId="";
+ status("Room closed / left");
+ $("membersCount").textContent="0 members";
+ leaving=false;
 }
 window.addEventListener("beforeunload",()=>{
- endCall();clearChat();if(peer)peer.destroy();
+ endCall();
+ if(recorder&&recorder.state==="recording")recorder.stop();
+ cleanupLocal();
+ if(peer)peer.destroy();
 });
 </script>
 </body>
