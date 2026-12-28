@@ -1,1302 +1,342 @@
 
 <!DOCTYPE html>
-<html lang="fa" dir="ltr">
+<html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chat by mmn</title>
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0f6b5c">
-
+<title>Chat by MMN</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
-:root{
- color-scheme:light dark;
- --bg:#eef3f1;
- --card:#fff;
- --text:#14302b;
- --me:#0f6b5c;
-}
-@media(prefers-color-scheme:dark){
- :root{
-  --bg:#0e1c19;
-  --card:#182d28;
-  --text:#e4f2ee;
- }
-}
 *{box-sizing:border-box}
-[hidden]{display:none!important}
 body{
- margin:0;height:100dvh;
- display:flex;flex-direction:column;
- padding:10px;gap:8px;
- background:var(--bg);color:var(--text);
- font-family:Tahoma,sans-serif;
+ margin:0;background:#101010;color:#eee;
+ font-family:Tahoma,Arial,sans-serif;
+ height:100vh;display:flex;justify-content:center;
 }
-input,button{
- font:inherit;padding:10px;
- border-radius:10px;
- border:1px solid #7a9a92;
- background:var(--card);color:var(--text);
- min-width:0;
-}
-button{
- background:var(--me);color:white;
- border:0;cursor:pointer;
-}
+.app{width:100%;max-width:650px;height:100dvh;
+ display:flex;flex-direction:column;background:#151515}
+header{padding:18px;border-bottom:1px solid #292929;
+ display:flex;align-items:center;justify-content:space-between}
+.logo{font-size:20px;font-weight:bold}
+.logo span{color:#ff3548}
+.status{font-size:12px;color:#ff5967}
+main{flex:1;overflow:auto;padding:16px}
+.panel{background:#202020;border:1px solid #303030;
+ border-radius:15px;padding:18px;margin:12px 0}
+input,button{font:inherit}
+input{width:100%;padding:14px;background:#111;
+ border:1px solid #393939;border-radius:10px;
+ color:white;outline:none;margin:8px 0}
+input:focus{border-color:#ff3548}
+button{border:0;border-radius:10px;padding:13px;
+ background:#d92b3e;color:white;font-weight:bold;
+ cursor:pointer;margin:4px}
+button.secondary{background:#303030;color:#eee}
 button:disabled{opacity:.5}
-#top,#bar{display:flex;gap:6px;align-items:center}
-#setup{display:flex;flex-direction:column;gap:8px}
-#info{
- flex:1;display:flex;gap:6px;
- font-size:12px;text-align:center;
-}
-#info span{
- flex:1;background:var(--card);
- border-radius:10px;padding:5px;
-}
-#info b{display:block;font-size:14px}
-#status{
- padding:9px;border-radius:10px;
- background:var(--card);
- font-size:13px;direction:rtl;
-}
-#log{
- flex:1;overflow:auto;
- display:flex;flex-direction:column;gap:6px;
-}
-#log p{
- margin:0;padding:8px 12px;
- border-radius:14px;max-width:85%;
- background:var(--card);
- align-self:flex-start;
- overflow-wrap:anywhere;
-}
-#log p.me{
- background:var(--me);color:white;
- align-self:flex-end;
-}
-#log small{display:block;opacity:.7}
-#log img,#log video{
- display:block;max-width:100%;
- max-height:350px;border-radius:8px;
-}
-#msg{flex:1}
-#bar button{flex-shrink:0}
-#bar input[type=file]{display:none}
-.note{
- align-self:center;font-size:12px;
- opacity:.7;direction:rtl;
-}
-.red{background:#c62f2f}
+.hidden{display:none!important}
+h3{margin-top:0}
+small{color:#999}
+#messages{display:flex;flex-direction:column;gap:12px}
+.msg{max-width:85%;background:#292929;padding:11px 13px;
+ border-radius:13px;align-self:flex-start;overflow-wrap:anywhere}
+.msg.mine{align-self:flex-end;background:#942432}
+.msg .sender{font-size:11px;color:#ffb5bd;margin-bottom:6px}
+.msg img,.msg video{max-width:100%;border-radius:9px;margin-top:8px}
+.msg a{color:#ffd0d4}
+footer{padding:12px;border-top:1px solid #292929;
+ background:#171717}
+.composer{display:flex;gap:7px;align-items:center}
+.composer input{margin:0;min-width:0}
+.composer button{flex-shrink:0}
+#notice{font-size:12px;color:#aaa;text-align:center;padding:8px}
+#members{font-size:12px;color:#aaa}
 </style>
 </head>
-
 <body>
-
-<div id="top">
- <div id="info">
-  <span>ساعت<b id="now"></b></span>
-  <span>مدت گفتگو<b id="dur">00:00:00</b></span>
-  <span>افراد<b id="count">0 نفر</b></span>
+<div class="app">
+<header>
+ <div class="logo">CHAT <span>BY MMN</span></div>
+ <div>
+  <div class="status" id="status">● آماده اتصال</div>
+  <div id="members">۰ نفر آنلاین</div>
  </div>
- <button id="leave" class="red">خروج</button>
+</header>
+
+<main>
+ <section id="welcome">
+  <div class="panel">
+   <h3>ساخت اتاق جدید</h3>
+   <p><small>یک اتاق خصوصی با رمز تصادفی ۸ رقمی بساز.</small></p>
+   <button onclick="createRoom()" style="width:100%">ساخت اتاق</button>
+  </div>
+  <div class="panel">
+   <h3>ورود به اتاق</h3>
+   <input id="roomCode" inputmode="numeric" maxlength="8"
+    placeholder="رمز ۸ رقمی اتاق">
+   <button onclick="joinRoom()" style="width:100%">ورود به اتاق</button>
+  </div>
+  <div id="notice">پیام‌ها فقط در مدت فعال بودن اتاق نگهداری می‌شوند.</div>
+ </section>
+
+ <section id="chat" class="hidden">
+  <div class="panel" style="display:flex;justify-content:space-between;align-items:center">
+   <div>
+    <small>رمز اتاق</small>
+    <div id="roomDisplay" style="font-size:22px;letter-spacing:3px;color:#ff5967"></div>
+   </div>
+   <button class="secondary" onclick="copyCode()">کپی رمز</button>
+  </div>
+  <div id="messages"></div>
+ </section>
+</main>
+
+<footer id="chatFooter" class="hidden">
+ <div class="composer">
+  <button class="secondary" onclick="document.getElementById('file').click()">＋</button>
+  <input id="messageInput" placeholder="پیام بنویس..."
+   onkeydown="if(event.key==='Enter')sendText()">
+  <button onclick="sendText()">➤</button>
+ </div>
+ <input id="file" type="file" accept="image/*,video/*" hidden
+  onchange="sendFile(this.files[0]);this.value=''">
+ <div id="notice">ارسال عکس و فیلم امکان‌پذیر است.</div>
+ <button class="secondary" onclick="leaveRoom()" style="width:100%">خروج از اتاق</button>
+</footer>
 </div>
-
-<div id="setup">
- <input id="name" dir="auto" maxlength="12"
- placeholder="اسم کوتاه شما" autocomplete="off">
-
- <input id="pass" type="password"
- placeholder="رمز مشترک (حداقل ۱۲ حرف)" autocomplete="off">
-
- <button id="go">وصل شو</button>
-</div>
-
-<div id="status">Chat by mmn — آماده اتصال</div>
-
-<div id="log"></div>
-
-<div id="bar">
- <button id="camera">عکس</button>
- <input id="photo" type="file" accept="image/*"
- capture="environment">
-
- <button id="attach">فایل</button>
- <input id="file" type="file"
- accept="image/*,video/*">
-
- <button id="link">لینک</button>
-
- <input id="msg" dir="auto"
- placeholder="پیام..." autocomplete="off">
-
- <button id="send" aria-label="ارسال">
-  <svg width="22" height="22" viewBox="0 0 24 24"
-  fill="currentColor">
-   <path d="M2 21l21-9L2 3v7l15 2-15 2z"/>
-  </svg>
- </button>
-</div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 
 <script>
-"use strict";
+let peer=null;
+let host=false;
+let roomCode="";
+let connections=[];
+let myName="عضو";
+let fileParts={};
+let closed=false;
 
-// =====================================
-// تنظیمات
-// =====================================
+const $=id=>document.getElementById(id);
 
-const $ = id => document.getElementById(id);
-const enc = new TextEncoder();
-const dec = new TextDecoder();
-
-const MAX_FILE = 25 * 1024 * 1024;
-
-const peers = new Map();
-
-let peer = null;
-let key = null;
-let room = null;
-let since = null;
-
-let isHost = false;
-let joined = false;
-let leaving = false;
-
-let retryTimer = null;
-let retryAttempt = 0;
-let retryBusy = false;
-let retryGeneration = 0;
-
-let hostConnection = null;
-let hostRetryTimer = null;
-let hostConnectGeneration = 0;
-
-let intentionalClose = false;
-
-const OPTS = {
- debug:0,
- config:{
-  iceTransportPolicy:"all",
-  iceServers:[
-   {urls:"stun:stun.relay.metered.ca:80"},
-   {
-    urls:"turn:global.relay.metered.ca:80",
-    username:"fb476d561a5336ceeb947e9a",
-    credential:"A1/325hSeP1IfIkV"
-   },
-   {
-    urls:"turn:global.relay.metered.ca:80?transport=tcp",
-    username:"fb476d561a5336ceeb947e9a",
-    credential:"A1/325hSeP1IfIkV"
-   },
-   {
-    urls:"turn:global.relay.metered.ca:443",
-    username:"fb476d561a5336ceeb947e9a",
-    credential:"A1/325hSeP1IfIkV"
-   },
-   {
-    urls:"turns:global.relay.metered.ca:443?transport=tcp",
-    username:"fb476d561a5336ceeb947e9a",
-    credential:"A1/325hSeP1IfIkV"
-   }
-  ]
- }
-};
-
-function status(t){
- $("status").textContent=t;
+function status(t){$("status").textContent="● "+t}
+function count(){
+ let n=host?connections.filter(c=>c.open).length+1:
+   (peer?2:0);
+ $("members").textContent=n+" نفر آنلاین";
 }
-
-function myName(){
- return $("name").value.trim() || "بی‌نام";
+function showChat(){
+ $("welcome").classList.add("hidden");
+ $("chat").classList.remove("hidden");
+ $("chatFooter").classList.remove("hidden");
+ $("roomDisplay").textContent=roomCode;
 }
-
-function clockText(t){
- return new Date(t).toLocaleTimeString("en-GB");
-}
-
-function activeCount(){
- let n=1;
- for(const x of peers.values()){
-  if(x.accepted && x.c.open)n++;
- }
- return n;
-}
-
-
-// =====================================
-// رمزنگاری
-// =====================================
-
-async function derive(password,salt){
-
- const base=await crypto.subtle.importKey(
-  "raw",
-  enc.encode(password),
-  "PBKDF2",
-  false,
-  ["deriveBits"]
- );
-
- return crypto.subtle.deriveBits({
-  name:"PBKDF2",
-  salt:enc.encode(salt),
-  iterations:600000,
-  hash:"SHA-256"
- },base,256);
-}
-
-async function encrypt(bytes){
-
- const iv=crypto.getRandomValues(
-  new Uint8Array(12)
- );
-
- return {
-  iv,
-  data:await crypto.subtle.encrypt(
-   {name:"AES-GCM",iv},
-   key,
-   bytes
-  )
- };
-}
-
-async function decrypt(packet){
-
- return crypto.subtle.decrypt(
-  {name:"AES-GCM",iv:packet.iv},
-  key,
-  packet.data
- );
-}
-
-async function makePacket(obj,file){
-
- const packet={
-  head:await encrypt(
-   enc.encode(JSON.stringify({
-    ...obj,
-    from:peer.id
-   }))
-  )
- };
-
- if(file){
-  packet.body=await encrypt(file);
- }
-
- return packet;
-}
-
-async function readPacket(packet){
-
- if(!packet?.head)throw new Error("Invalid packet");
-
- const m=JSON.parse(
-  dec.decode(await decrypt(packet.head))
- );
-
- if(!m.from)throw new Error("Missing sender");
-
- return m;
-}
-
-
-// =====================================
-// نمایش پیام
-// =====================================
-
-function show(content,mine,name){
-
- const p=document.createElement("p");
- const label=document.createElement("small");
-
- p.dir="auto";
- label.textContent=name+"  "+clockText(Date.now());
-
- p.append(label,content);
-
- if(mine)p.className="me";
-
- $("log").append(p);
- $("log").scrollTop=$("log").scrollHeight;
-}
-
-function notice(t){
-
- const d=document.createElement("div");
- d.className="note";
- d.textContent=t+" ("+clockText(Date.now())+")";
-
- $("log").append(d);
- $("log").scrollTop=$("log").scrollHeight;
-}
-
-function makeMedia(blob){
-
- const el=document.createElement(
-  blob.type.startsWith("video/")?"video":"img"
- );
-
- el.src=URL.createObjectURL(blob);
- el.controls=true;
-
- return el;
-}
-
-function makeLink(url){
-
- const a=document.createElement("a");
- a.href=url;
- a.target="_blank";
- a.rel="noopener noreferrer";
- a.textContent=url;
- a.dir="auto";
-
- return a;
-}
-
-async function displayIncoming(packet,name){
-
- const m=await readPacket(packet);
-
- if(m.url){
-  show(makeLink(m.url),false,name);
- }
- else if(packet.body){
-
-  const data=await decrypt(packet.body);
-
-  show(
-   makeMedia(new Blob([data],{type:m.type||"application/octet-stream"})),
-   false,
-   name
-  );
-
- }
- else if(typeof m.text==="string"){
-  show(m.text,false,name);
- }
-
- return m;
-}
-
-
-// =====================================
-// ساعت و شمارش اعضا
-// =====================================
-
-function tick(){
-
- $("now").textContent=clockText(Date.now());
-
- if(isHost){
-  $("count").textContent=activeCount()+" نفر";
- }
-
- if(!since)return;
-
- const n=Math.max(
-  0,Math.floor((Date.now()-since)/1000)
- );
-
- $("dur").textContent=[
-  n/3600,n/60%60,n%60
- ].map(v=>String(Math.floor(v)).padStart(2,"0")).join(":");
-}
-
-setInterval(tick,1000);
-tick();
-
-
-// =====================================
-// ارسال و پخش پیام
-// =====================================
-
-function sendToHost(packet){
-
- if(!hostConnection || !hostConnection.open){
-  throw new Error("Host disconnected");
- }
-
- hostConnection.send(packet);
-}
-
-function broadcast(packet,except){
-
- for(const [id,x] of peers){
-
-  if(id===except)continue;
-
-  if(x.accepted && x.c.open){
-
-   try{
-    x.c.send(packet);
-   }catch(e){
-    console.warn("Broadcast:",e);
-   }
-
-  }
- }
-}
-
-async function updateMembers(){
-
- if(!isHost)return;
-
- $("count").textContent=activeCount()+" نفر";
-
- try{
-
-  const packet=await makePacket({
-   count:activeCount(),
-   presence:true
+function makePeer(id){
+ return new Promise((resolve,reject)=>{
+  peer=new Peer(id);
+  peer.on("open",()=>resolve());
+  peer.on("error",reject);
+  peer.on("connection",conn=>{
+   if(!host)return;
+   connections.push(conn);
+   setupConnection(conn);
+   count();
   });
-
-  broadcast(packet);
-
- }catch(e){
-
-  console.warn("Presence:",e);
-
- }
+  peer.on("disconnected",()=>{
+   status("اتصال به سرور برقرار نیست");
+  });
+ });
 }
-
-
-// =====================================
-// میزبان
-// =====================================
-
-function hostConnectionHandler(c){
-
- if(!isHost || leaving){
-  c.close();
-  return;
- }
-
- if(peers.has(c.peer)){
-  c.close();
-  return;
- }
-
- const x={
-  c,
-  accepted:false,
-  name:"بی‌نام"
- };
-
- peers.set(c.peer,x);
-
- c.on("data",async packet=>{
-
+async function createRoom(){
+ if(!window.Peer){alert("کتابخانه اتصال بارگذاری نشده است.");return}
+ status("در حال ساخت اتاق...");
+ $("notice").textContent="لطفاً صبر کنید...";
+ for(let i=0;i<5;i++){
+  roomCode=String(Math.floor(10000000+Math.random()*90000000));
   try{
-
-   const m=await readPacket(packet);
-
-   if(m.from!==c.peer)return;
-
-   if(m.hello){
-
-    if(!x.accepted){
-
-     x.accepted=true;
-     x.name=String(m.name||"بی‌نام").slice(0,30);
-
-     notice(x.name+" وارد گفتگو شد");
-
-     const welcome=await makePacket({
-      welcome:true,
-      count:activeCount(),
-      since
-     });
-
-     if(c.open)c.send(welcome);
-
-     await updateMembers();
-
-    }
-
-    return;
-   }
-
-   if(!x.accepted)return;
-
-   await displayIncoming(packet,x.name);
-   broadcast(packet,c.peer);
-
+   host=true;
+   await makePeer("mmn-room-"+roomCode);
+   showChat();count();status("اتاق آماده است");
+   addMessage("سیستم","اتاق ساخته شد. رمز را برای مهمان بفرستید.",false);
+   return;
   }catch(e){
-
-   console.warn("Host packet:",e);
-
+   if(peer){peer.destroy();peer=null}
   }
-
- });
-
- c.on("close",()=>{
-
-  if(peers.get(c.peer)!==x)return;
-
-  peers.delete(c.peer);
-
-  if(x.accepted){
-
-   notice(x.name+" خارج شد");
-   updateMembers();
-
-  }
-
- });
-
- c.on("error",e=>{
-  console.warn("Host connection error:",e);
- });
-
-}
-
-
-// =====================================
-// پاک‌سازی اتصال مهمان
-// =====================================
-
-function clearHostConnection(){
-
- hostConnectGeneration++;
-
- clearTimeout(hostRetryTimer);
- hostRetryTimer=null;
-
- const old=hostConnection;
- hostConnection=null;
- joined=false;
-
- if(old){
-
-  try{
-   old.close();
-  }catch{}
-
  }
-
+ host=false;status("خطا در ساخت اتاق");
+ alert("ساخت اتاق ناموفق بود. دوباره تلاش کنید.");
 }
-
-
-// =====================================
-// اتصال مهمان به میزبان
-// =====================================
-
-function connectToHost(){
-
- if(leaving || isHost || !peer || peer.destroyed){
-  return;
+async function joinRoom(){
+ if(!window.Peer){alert("کتابخانه اتصال بارگذاری نشده است.");return}
+ roomCode=$("roomCode").value.trim();
+ if(!/^\d{8}$/.test(roomCode)){
+  alert("رمز اتاق باید ۸ رقم باشد.");return;
  }
-
- if(peer.disconnected)return;
-
- if(hostConnection?.open)return;
-
- if(hostRetryTimer)return;
-
- const currentPeer=peer;
- const generation=++hostConnectGeneration;
-
- hostRetryTimer=setTimeout(()=>{
-
-  hostRetryTimer=null;
-
-  if(leaving || isHost || peer!==currentPeer)return;
-
-  if(currentPeer.destroyed || currentPeer.disconnected){
-   scheduleRetry();
-   return;
-  }
-
-  status("در حال اتصال به اتاق...");
-
-  let c;
-
-  try{
-
-   c=currentPeer.connect(room,{
-    reliable:true
-   });
-
-  }catch(e){
-
-   console.warn(e);
-   scheduleRetry();
-   return;
-
-  }
-
-  hostConnection=c;
-
-  let welcomed=false;
-
-  c.on("open",async()=>{
-
-   if(leaving || generation!==hostConnectGeneration)return;
-
-   try{
-
-    const packet=await makePacket({
-     hello:true,
-     name:myName()
-    });
-
-    if(c.open)c.send(packet);
-
-    status("درخواست ورود ارسال شد...");
-
-   }catch(e){
-
-    console.warn(e);
-    c.close();
-
-   }
-
+ status("در حال اتصال...");
+ peer=new Peer();
+ peer.on("open",()=>{
+  const conn=peer.connect("mmn-room-"+roomCode,{reliable:true});
+  setupConnection(conn);
+  conn.on("open",()=>{
+   showChat();status("متصل شد");count();
+   addMessage("سیستم","به اتاق وارد شدید.",false);
   });
-
-  c.on("data",async packet=>{
-
-   if(leaving || generation!==hostConnectGeneration)return;
-
-   try{
-
-    const m=await readPacket(packet);
-
-    if(m.from!==room)return;
-
-    if(m.welcome){
-
-     welcomed=true;
-     joined=true;
-     retryAttempt=0;
-
-     since=m.since||since;
-
-     $("setup").hidden=true;
-     $("count").textContent=m.count+" نفر";
-
-     status("با موفقیت به گفتگو متصل شدید.");
-
-     return;
-    }
-
-    if(!welcomed)return;
-
-    if(m.presence){
-
-     $("count").textContent=m.count+" نفر";
-     return;
-
-    }
-
-    await displayIncoming(packet,"عضو گفتگو");
-
-   }catch(e){
-
-    console.warn("Client packet:",e);
-
-   }
-
+  conn.on("error",()=>{
+   status("خطای اتصال");
+   alert("اتصال برقرار نشد. رمز را بررسی کنید.");
   });
-
-  c.on("close",()=>{
-
-   if(generation!==hostConnectGeneration)return;
-
-   if(hostConnection===c){
-    hostConnection=null;
-   }
-
-   joined=false;
-
-   if(!leaving){
-
-    status("ارتباط قطع شد؛ تلاش مجدد...");
-
-    scheduleRetry();
-
-   }
-
-  });
-
-  c.on("error",e=>{
-
-   console.warn("Host connection:",e);
-
-   if(hostConnection===c){
-    hostConnection=null;
-   }
-
-   joined=false;
-
-   if(!leaving)scheduleRetry();
-
-  });
-
-  // اگر اتصال باز نشد، آن را رها کن و دوباره تلاش کن.
-  setTimeout(()=>{
-
-   if(leaving || generation!==hostConnectGeneration)return;
-
-   if(!welcomed && hostConnection===c){
-
-    try{c.close()}catch{}
-
-    hostConnection=null;
-    joined=false;
-
-    scheduleRetry();
-
-   }
-
-  },15000);
-
- },500);
-
-}
-
-
-// =====================================
-// ساخت Peer
-// =====================================
-
-function createPeer(host,allowFallback){
-
- if(leaving)return;
-
- clearTimeout(retryTimer);
- retryTimer=null;
-
- retryBusy=false;
-
- clearHostConnection();
-
- retryGeneration++;
- const generation=retryGeneration;
-
- if(peer){
-
-  try{peer.destroy()}catch{}
-
- }
-
- peers.clear();
-
- isHost=host;
- joined=false;
-
- $("count").textContent=isHost?"1 نفر":"0 نفر";
-
- status(
-  isHost
-  ?"در حال ایجاد اتاق..."
-  :"در حال اتصال به سرور..."
- );
-
- let p;
-
- try{
-
-  p=isHost
-   ?new Peer(room,OPTS)
-   :new Peer(undefined,OPTS);
-
- }catch(e){
-
-  console.warn(e);
-  scheduleRetry();
-  return;
-
- }
-
- peer=p;
-
- p.on("connection",c=>{
-
-  if(peer!==p || !isHost){
-   c.close();
-   return;
-  }
-
-  hostConnectionHandler(c);
-
  });
-
- p.on("open",()=>{
-
-  if(peer!==p || generation!==retryGeneration)return;
-
-  retryAttempt=0;
-  retryBusy=false;
-
-  if(isHost){
-
-   since=since||Date.now();
-
-   $("setup").hidden=true;
-   status("اتاق ایجاد شد؛ منتظر اعضا...");
-
-   tick();
-
-  }else{
-
-   status("سرور آماده است؛ ورود به اتاق...");
-   connectToHost();
-
-  }
-
+ peer.on("error",e=>{
+  status("خطای اتصال");
+  alert("اتصال ناموفق بود: "+e.type);
  });
-
- p.on("disconnected",()=>{
-
-  if(peer!==p || leaving)return;
-
-  status("ارتباط با سرور قطع شد؛ در حال بازیابی...");
-
-  clearHostConnection();
-  scheduleRetry();
-
- });
-
- p.on("error",e=>{
-
-  if(peer!==p || leaving)return;
-
-  console.warn("PeerJS error:",e.type,e);
-
-  if(e.type==="unavailable-id" && isHost && allowFallback){
-
-   createPeer(false,false);
-   return;
-
-  }
-
-  if(e.type==="peer-unavailable" && !isHost){
-
-   clearHostConnection();
-   status("میزبان هنوز آنلاین نیست؛ تلاش مجدد...");
-   scheduleRetry();
-   return;
-
-  }
-
-  status("خطای سرور: "+e.type+"؛ تلاش مجدد...");
-  scheduleRetry();
-
- });
-
 }
-
-
-// =====================================
-// تلاش مجدد
-// =====================================
-
-function scheduleRetry(){
-
- if(leaving || retryTimer || retryBusy)return;
-
- retryBusy=true;
-
- const delay=Math.min(
-  2000*Math.pow(2,retryAttempt),
-  20000
- );
-
- retryAttempt=Math.min(retryAttempt+1,4);
-
- status("ارتباط قطع شد؛ تلاش مجدد خودکار...");
-
- retryTimer=setTimeout(()=>{
-
-  retryTimer=null;
-  retryBusy=false;
-
-  if(leaving)return;
-
-  recoverConnection();
-
- },delay);
-
-}
-
-function recoverConnection(){
-
- if(leaving)return;
-
- if(!peer || peer.destroyed){
-
-  createPeer(isHost,false);
-  return;
-
- }
-
- if(peer.disconnected){
-
-  const old=peer;
-
-  try{
-
-   old.reconnect();
-
-  }catch(e){
-
-   console.warn(e);
-
-   createPeer(isHost,false);
-   return;
-
+function setupConnection(conn){
+ conn.on("data",data=>{
+  if(data.type==="text"){
+   addMessage(data.sender||"عضو",data.text,false);
+   if(host)broadcast(data,conn);
   }
-
-  setTimeout(()=>{
-
-   if(leaving || peer!==old)return;
-
-   if(old.disconnected){
-
-    try{old.destroy()}catch{}
-
-    createPeer(isHost,false);
-
+  if(data.type==="file"){
+   receiveFile(data);
+   if(host)broadcast(data,conn);
+  }
+  if(data.type==="hello"){
+   if(host){
+    conn.send({type:"text",sender:"سیستم",
+     text:"به اتاق خوش آمدید."});
    }
-
-  },12000);
-
-  return;
-
- }
-
- if(!isHost){
-
-  clearHostConnection();
-  connectToHost();
-
- }
-
-}
-
-window.addEventListener("online",()=>{
-
- if(leaving)return;
-
- retryAttempt=0;
- clearHostConnection();
-
- status("اینترنت برگشت؛ بررسی اتصال...");
-
- scheduleRetry();
-
-});
-
-window.addEventListener("offline",()=>{
-
- if(leaving)return;
-
- status("اینترنت قطع شده؛ منتظر اتصال مجدد...");
-
- clearHostConnection();
-
-});
-
-
-// =====================================
-// ورود
-// =====================================
-
-$("go").onclick=async()=>{
-
- const password=$("pass").value.trim();
-
- if(password.length<12){
-
-  status("رمز باید حداقل ۱۲ حرف باشد.");
-  return;
-
- }
-
- $("go").disabled=true;
-
- try{
-
-  status("در حال ساخت رمزنگاری...");
-
-  room=Array.from(
-   new Uint8Array(
-    await derive(password,"room-id")
-   ).slice(0,16),
-   b=>b.toString(16).padStart(2,"0")
-  ).join("");
-
-  key=await crypto.subtle.importKey(
-   "raw",
-   await derive(password,"chat:"+room),
-   "AES-GCM",
-   false,
-   ["encrypt","decrypt"]
-  );
-
-  $("pass").value="";
-
-  leaving=false;
-  retryAttempt=0;
-  since=Date.now();
-
-  createPeer(true,true);
-
- }catch(e){
-
-  console.error(e);
-
-  status("خطا در آماده‌سازی برنامه.");
-  $("go").disabled=false;
-
- }
-
-};
-
-
-// =====================================
-// ارسال پیام
-// =====================================
-
-async function post(obj,file,view){
-
- if(!joined && !isHost){
-
-  status("هنوز به اتاق متصل نیستید.");
-  return;
-
- }
-
- try{
-
-  const packet=await makePacket(obj,file);
-
-  if(isHost){
-
-   broadcast(packet);
-
-  }else{
-
-   sendToHost(packet);
-
   }
-
-  show(view,true,myName());
-  status("پیام ارسال شد.");
-
- }catch(e){
-
-  console.error(e);
-
-  status("ارسال انجام نشد؛ اتصال در حال بازیابی است.");
-
-  if(!isHost){
-   clearHostConnection();
-   scheduleRetry();
-  }
-
- }
-
+ });
+ conn.on("close",()=>{
+  connections=connections.filter(c=>c!==conn);
+  count();
+  if(!host)clearChat();
+ });
 }
-
+function broadcast(data,except){
+ connections.forEach(c=>{
+  if(c!==except&&c.open){
+   try{c.send(data)}catch(e){}
+  }
+ });
+}
+function sendPacket(data){
+ if(host){
+  if(data.type==="text")addMessage(myName,data.text,true);
+  if(data.type==="file")receiveFile(data,true);
+  broadcast(data);
+ }else{
+  const c=peer&&peer.connections?
+   Object.values(peer.connections).flat().find(x=>x.open):null;
+  if(!c){alert("اتصال برقرار نیست.");return}
+  c.send(data);
+  if(data.type==="text")addMessage(myName,data.text,true);
+  if(data.type==="file")receiveFile(data,true);
+ }
+}
 function sendText(){
-
- const text=$("msg").value.trim();
-
+ const text=$("messageInput").value.trim();
  if(!text)return;
-
- if(!joined && !isHost){
-
-  status("هنوز به اتاق متصل نیستید.");
-  return;
-
- }
-
- $("msg").value="";
- post({text},null,text);
-
+ sendPacket({type:"text",text,sender:myName});
+ $("messageInput").value="";
 }
-
-$("send").onclick=sendText;
-
-$("msg").onkeydown=e=>{
-
- if(e.key==="Enter")sendText();
-
-};
-
-
-// =====================================
-// ارسال لینک
-// =====================================
-
-$("link").onclick=()=>{
-
- const url=$("msg").value.trim();
-
- if(!url.startsWith("https://")){
-
-  status("لینک باید با https:// شروع شود.");
-  return;
-
- }
-
- if(!joined && !isHost){
-
-  status("هنوز متصل نیستید.");
-  return;
-
- }
-
- $("msg").value="";
- post({url},null,makeLink(url));
-
-};
-
-
-// =====================================
-// ارسال فایل و عکس
-// =====================================
-
-$("attach").onclick=()=>$("file").click();
-$("camera").onclick=()=>$("photo").click();
-
-$("file").onchange=
-$("photo").onchange=async e=>{
-
- const f=e.target.files[0];
- e.target.value="";
-
- if(!f)return;
-
- if(f.size>MAX_FILE){
-
-  status("حداکثر حجم فایل ۲۵ مگابایت است.");
-  return;
-
- }
-
- if(!f.type.startsWith("image/") &&
-    !f.type.startsWith("video/")){
-
-  status("فقط عکس و فیلم پشتیبانی می‌شود.");
-  return;
-
- }
-
- if(!joined && !isHost){
-
-  status("هنوز متصل نیستید.");
-  return;
-
- }
-
- try{
-
-  status("در حال آماده‌سازی فایل...");
-
-  await post(
-   {type:f.type},
-   await f.arrayBuffer(),
-   makeMedia(f)
-  );
-
- }catch(e){
-
-  console.error(e);
-  status("خطا در آماده‌سازی فایل.");
-
- }
-
-};
-
-
-// =====================================
-// خروج
-// =====================================
-
-async function wipe(){
-
- leaving=true;
-
- clearTimeout(retryTimer);
- retryTimer=null;
-
- clearHostConnection();
-
- if(isHost){
-
-  try{
-
-   const packet=await makePacket({bye:true});
-   broadcast(packet);
-
-  }catch{}
-
- }
-
- for(const x of peers.values()){
-
-  try{x.c.close()}catch{}
-
- }
-
- peers.clear();
-
- if(peer){
-
-  try{peer.destroy()}catch{}
-
-  peer=null;
-
- }
-
- key=null;
- room=null;
- joined=false;
-
+function addMessage(sender,text,mine){
+ const div=document.createElement("div");
+ div.className="msg"+(mine?" mine":"");
+ const name=document.createElement("div");
+ name.className="sender";name.textContent=sender;
+ const body=document.createElement("div");
+ body.textContent=text;
+ div.append(name,body);
+ $("messages").append(div);
+ $("messages").scrollTop=$("messages").scrollHeight;
 }
-
-$("leave").onclick=async()=>{
-
- await wipe();
- location.reload();
-
-};
-
-window.addEventListener("pagehide",()=>{
-
- leaving=true;
-
- clearTimeout(retryTimer);
- clearTimeout(hostRetryTimer);
-
- if(peer){
-
-  try{peer.destroy()}catch{}
-
+async function sendFile(file){
+ if(!file)return;
+ if(file.size>30*1024*1024){
+  alert("حداکثر حجم فایل ۳۰ مگابایت است.");return;
  }
-
+ const id=Date.now()+"-"+Math.random();
+ const buffer=await file.arrayBuffer();
+ const bytes=new Uint8Array(buffer);
+ const chunkSize=12000;
+ const total=Math.ceil(bytes.length/chunkSize);
+ for(let i=0;i<total;i++){
+  let part=bytes.subarray(i*chunkSize,
+   Math.min((i+1)*chunkSize,bytes.length));
+  let binary="";
+  for(let j=0;j<part.length;j++)binary+=String.fromCharCode(part[j]);
+  const data={
+   type:"file",id,index:i,total,
+   name:file.name,mime:file.type,
+   content:btoa(binary)
+  };
+  sendPacket(data);
+ }
+ addMessage("سیستم","ارسال فایل تمام شد: "+file.name,false);
+}
+function receiveFile(data,mine=false){
+ if(!fileParts[data.id]){
+  fileParts[data.id]={
+   chunks:new Array(data.total),received:0,
+   name:data.name,mime:data.mime,total:data.total
+  };
+ }
+ const f=fileParts[data.id];
+ if(!f.chunks[data.index]){
+  f.chunks[data.index]=data.content;f.received++;
+ }
+ if(f.received===f.total){
+  const binary=f.chunks.join("");
+  const raw=atob(binary);
+  const bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  const blob=new Blob([bytes],{type:f.mime});
+  const url=URL.createObjectURL(blob);
+  const div=document.createElement("div");
+  div.className="msg"+(mine?" mine":"");
+  const name=document.createElement("div");
+  name.className="sender";
+  name.textContent=mine?"فایل شما": "فایل دریافتی";
+  const label=document.createElement("div");
+  label.textContent=f.name;
+  let media;
+  if(f.mime.startsWith("image/")){
+   media=document.createElement("img");media.src=url;
+  }else if(f.mime.startsWith("video/")){
+   media=document.createElement("video");media.src=url;
+   media.controls=true;
+  }else{
+   media=document.createElement("a");media.href=url;
+   media.download=f.name;media.textContent="دانلود فایل";
+  }
+  div.append(name,label,media);
+  $("messages").append(div);
+  $("messages").scrollTop=$("messages").scrollHeight;
+  delete fileParts[data.id];
+ }
+}
+function copyCode(){
+ navigator.clipboard.writeText(roomCode)
+ .then(()=>alert("رمز کپی شد"))
+ .catch(()=>alert("رمز اتاق: "+roomCode));
+}
+function clearChat(){
+ $("messages").innerHTML="";
+ fileParts={};
+}
+function leaveRoom(){
+ closed=true;
+ if(peer)peer.destroy();
+ peer=null;connections=[];
+ clearChat();
+ $("chat").classList.add("hidden");
+ $("chatFooter").classList.add("hidden");
+ $("welcome").classList.remove("hidden");
+ host=false;roomCode="";
+ status("از اتاق خارج شدید");count();
+}
+window.addEventListener("beforeunload",()=>{
+ clearChat();
+ if(peer)peer.destroy();
 });
-
-
-// =====================================
-// Service Worker
-// =====================================
-
-if("serviceWorker" in navigator){
-
- navigator.serviceWorker.register("sw.js")
- .catch(e=>console.warn("SW:",e));
-
-}
-
 </script>
 </body>
 </html>
