@@ -583,7 +583,16 @@ function connectToHost(){
 
  if(peer.disconnected)return;
 
- if(hostConnection?.open)return;
+if(hostConnection){
+ if(hostConnection.open)return;
+
+ try{
+  hostConnection.close();
+ }catch{}
+
+ hostConnection=null;
+ joined=false;
+}
 
  if(hostRetryTimer)return;
 
