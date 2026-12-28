@@ -14,12 +14,11 @@ body{margin:0;height:100dvh;display:flex;flex-direction:column;padding:10px;gap:
 input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #7a9a92;background:var(--card);color:var(--text);min-width:0}
 button{background:var(--me);color:#fff;border:0;cursor:pointer}
 button:disabled{opacity:.55;cursor:wait}
-#top,#bar,#callbar,#tools{display:flex;gap:6px;align-items:center}
+#top,#bar{display:flex;gap:6px;align-items:center}
 #setup{display:flex;flex-direction:column;gap:8px}
 #info{flex:1;display:flex;gap:6px;font-size:12px;text-align:center}
 #info span{flex:1;background:var(--card);border-radius:10px;padding:5px}
 #info b{display:block;font-size:14px}
-#callbar{background:#1d8a4e;color:#fff;border-radius:12px;padding:8px 12px;justify-content:space-between}
 .red{background:#c62f2f}
 #log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px}
 #log p{margin:0;padding:8px 12px;border-radius:14px;max-width:85%;background:var(--card);align-self:flex-start;overflow-wrap:anywhere}
@@ -27,12 +26,6 @@ button:disabled{opacity:.55;cursor:wait}
 #log small{display:block;opacity:.7}
 #log img,#log video{display:block;max-width:100%;border-radius:8px}
 #msg{flex:1}
-#call{position:fixed;inset:0;background:#08110f;color:#fff;display:flex;flex-direction:column;gap:8px;padding:10px}
-#grid{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;overflow:auto}
-#grid figure{margin:0;position:relative;min-height:150px}
-#grid video{width:100%;height:100%;object-fit:cover;border-radius:12px;background:#000;position:absolute}
-#grid figcaption{position:absolute;bottom:6px;left:8px;font-size:13px}
-#tools button{flex:1;padding:12px 4px;font-size:13px}
 .note{align-self:center;font-size:12px;opacity:.65}
 </style>
 </head>
@@ -43,21 +36,18 @@ button:disabled{opacity:.55;cursor:wait}
     <span>مدت گفتگو<b id="dur">00:00:00</b></span>
     <span>افراد<b id="count">0</b></span>
   </div>
-  <button id="startCall" hidden>تماس</button>
   <button id="leave" class="red">خروج</button>
-</div>
-<div id="callbar" hidden>
-  <span>تماس در جریان است؛ برای بازگشت بزنید</span>
-  <button id="hang" class="red">قطع</button>
 </div>
 <div id="setup">
   <input id="name" dir="auto" maxlength="12" placeholder="اسم کوتاه شما" autocomplete="off">
   <input id="pass" type="password" placeholder="رمز مشترک (حداقل ۱۲ حرف)" autocomplete="off">
   <button id="go">وصل شو</button>
 </div>
-<div id="status">نسخه اصلاح‌شده — همه باید رمز یکسان وارد کنند.</div>
+<div id="status">چت گروهی موقت — حداکثر ۷ نفر؛ همه باید رمز یکسان وارد کنند.</div>
 <div id="log"></div>
 <div id="bar">
+  <button id="camera">📷 عکس</button>
+  <input id="photo" type="file" accept="image/*" capture="environment" hidden>
   <button id="attach">فایل</button>
   <input id="file" type="file" accept="image/*,video/*" hidden>
   <button id="link">لینک</button>
@@ -66,16 +56,7 @@ button:disabled{opacity:.55;cursor:wait}
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="display:block"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
   </button>
 </div>
-<div id="call" hidden>
-  <button id="back">بازگشت به پیام‌ها</button>
-  <div id="grid"></div>
-  <div id="tools">
-    <button id="mic">میکروفن خاموش</button>
-    <button id="cam">دوربین خاموش</button>
-    <button id="flip">چرخش دوربین</button>
-    <button id="end" class="red">قطع تماس</button>
-  </div>
-</div>
+
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
@@ -90,11 +71,6 @@ let key = null;
 let peer = null;
 let room = null;
 let since = 0;
-let stream = null;
-let dummy = null;
-let audioContext = null;
-let painter = null;
-let facing = "user";
 let leaving = false;
 
 // تنظیمات ICE: STUN عمومی برای کمک به اتصال مستقیم.
@@ -214,11 +190,15 @@ function wire(connection) {
 
   connection.on("open", async () => {
     try {
+      if (peer?.id === room && peers.size > 6) {
+        await send(x, {full:true});
+        setTimeout(() => connection.close(), 250);
+        return;
+      }
       await send(x, {
         hello:true,
         name:myName(),
         since,
-        inCall:!!stream
       });
     } catch (error) {
       console.error("hello send failed", error);
@@ -231,13 +211,18 @@ function wire(connection) {
       const message = JSON.parse(dec.decode(await unlock(packet.head)));
       if (message.from !== connection.peer) return;
 
+      if (message.full) {
+        status("اتاق پر است؛ ظرفیت هر اتاق ۷ نفر است.");
+        connection.close();
+        return;
+      }
+
       if (message.hello) {
         if (!x.ok) notice(message.name + " وارد گفتگو شد");
         x.ok = true;
         x.name = String(message.name || "بی‌نام").slice(0, 30);
         since = Math.min(since || Date.now(), message.since || Date.now());
         $("setup").hidden = true;
-        $("startCall").hidden = false;
         status("وصل شد.");
         tick();
 
@@ -245,17 +230,12 @@ function wire(connection) {
           const ids = ready().map(y => y.c.peer).filter(id => id !== connection.peer);
           await send(x, {peers:ids});
         }
-        if (message.inCall && !stream) {
-          status(x.name + " در تماس است؛ برای پیوستن دکمه تماس را بزنید.");
-        }
         return;
       }
 
       if (!x.ok) return;
       if (Array.isArray(message.peers)) {
         message.peers.forEach(connect);
-      } else if (message.call) {
-        onCall(x, message.call);
       } else if (message.bye) {
         connection.close();
       } else if (message.url) {
@@ -301,16 +281,6 @@ function openPeer(id) {
   peer = nextPeer;
 
   nextPeer.on("connection", wire);
-
-  nextPeer.on("call", incomingCall => {
-    const x = peers.get(incomingCall.peer);
-    if (!x?.ok || !stream) {
-      incomingCall.close();
-      return;
-    }
-    incomingCall.answer(stream);
-    attachCall(x, incomingCall);
-  });
 
   nextPeer.on("open", () => {
     if (nextPeer !== peer) return;
@@ -414,9 +384,11 @@ $("link").onclick = () => {
 };
 
 $("attach").onclick = () => $("file").click();
-$("file").onchange = async () => {
-  const file = $("file").files[0];
-  $("file").value = "";
+$("file").onchange = () => sendPickedFile($("file"));
+
+async function sendPickedFile(input) {
+  const file = input.files[0];
+  input.value = "";
   if (!file) return;
   if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
     status("فقط تصویر و ویدئو قابل ارسال است.");
@@ -429,226 +401,18 @@ $("file").onchange = async () => {
   if (!ready().length) return status("هنوز کسی وصل نیست.");
   try {
     await post({type:file.type}, await file.arrayBuffer(), media(file));
+    status("ارسال شد.");
   } catch (error) {
     console.error(error);
     status("ارسال فایل ناموفق بود.");
   }
-};
-
-// ---------------- تماس ----------------
-function tile(id, mediaStream, name, mine=false) {
-  removeTile(id);
-  const figure = document.createElement("figure");
-  const video = document.createElement("video");
-  const caption = document.createElement("figcaption");
-  figure.dataset.id = id;
-  video.autoplay = true;
-  video.playsInline = true;
-  video.muted = !!mine;
-  video.srcObject = mediaStream;
-  caption.textContent = name;
-  figure.append(video, caption);
-  $("grid").append(figure);
-  video.play().catch(() => {});
 }
 
-function removeTile(id) {
-  const item = [...$("grid").querySelectorAll("figure")].find(el => el.dataset.id === String(id));
-  item?.remove();
-}
+$("camera").onclick = () => $("photo").click();
+$("photo").onchange = () => sendPickedFile($("photo"));
 
-function makeDummy() {
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtx) throw new Error("AudioContext unavailable");
-  audioContext = new AudioCtx();
-  const destination = audioContext.createMediaStreamDestination();
-
-  const canvas = document.createElement("canvas");
-  canvas.width = 320;
-  canvas.height = 240;
-  const context = canvas.getContext("2d");
-  const paint = () => {
-    context.fillStyle = "#000";
-    context.fillRect(0,0,320,240);
-  };
-  paint();
-  painter = setInterval(paint, 500);
-
-  return {
-    audio: destination.stream.getAudioTracks()[0],
-    video: canvas.captureStream(2).getVideoTracks()[0]
-  };
-}
-
-function attachCall(x, call) {
-  if (x.media && x.media !== call) x.media.close();
-  x.media = call;
-  call.on("stream", remoteStream => {
-    if (x.media === call) tile(x.c.peer, remoteStream, x.name);
-  });
-  call.on("close", () => {
-    if (x.media === call) {
-      x.media = null;
-      removeTile(x.c.peer);
-    }
-  });
-  call.on("error", error => console.warn("Media call:", error));
-}
-
-function onCall(x, type) {
-  if (type === "end") {
-    x.media?.close();
-    x.media = null;
-    removeTile(x.c.peer);
-    return;
-  }
-  if (!stream) {
-    status(x.name + " تماس را شروع کرده؛ برای پیوستن دکمه تماس را بزنید.");
-    return;
-  }
-  if (type === "join") send(x, {call:"here"});
-  if (peer.id < x.c.peer && !x.media) {
-    attachCall(x, peer.call(x.c.peer, stream, {metadata:{name:myName()}}));
-  }
-}
-
-function openCall() {
-  $("call").hidden = false;
-  $("callbar").hidden = true;
-  if (!history.state?.call) history.pushState({call:true}, "");
-}
-
-function minimize() {
-  $("call").hidden = true;
-  $("callbar").hidden = !stream;
-}
-
-$("startCall").onclick = async () => {
-  if (!ready().length) {
-    status("اول باید شخص دیگری وصل شود، بعد تماس بگیرید.");
-    return;
-  }
-  if (!stream) {
-    try {
-      dummy = makeDummy();
-      await audioContext.resume();
-      stream = new MediaStream([dummy.audio, dummy.video]);
-      tile("me", stream, "شما", true);
-      await all({call:"join"});
-      labels();
-    } catch (error) {
-      console.error(error);
-      status("راه‌اندازی تماس ناموفق بود.");
-      return;
-    }
-  }
-  openCall();
-};
-
-$("callbar").onclick = openCall;
-$("back").onclick = () => history.back();
-window.addEventListener("popstate", () => {
-  if (!$("call").hidden) minimize();
-});
-
-async function swap(kind, track) {
-  if (!stream || !track) return;
-  const old = stream.getTracks().find(t => t.kind === kind);
-  if (old === track) return;
-  if (old) stream.removeTrack(old);
-  stream.addTrack(track);
-  if (old && old !== dummy[kind]) old.stop();
-
-  const updates = [];
-  for (const x of peers.values()) {
-    const sender = x.media?.peerConnection?.getSenders()
-      .find(s => s.track?.kind === kind);
-    if (sender) updates.push(sender.replaceTrack(track));
-  }
-  await Promise.allSettled(updates);
-  if (kind === "video") tile("me", stream, "شما", true);
-}
-
-const isOn = kind => !!stream && !stream.getTracks().includes(dummy?.[kind]);
-
-function labels() {
-  $("mic").textContent = isOn("audio") ? "میکروفن روشن" : "میکروفن خاموش";
-  $("cam").textContent = isOn("video") ? "دوربین روشن" : "دوربین خاموش";
-}
-
-async function enable(kind) {
-  try {
-    const constraints = kind === "audio"
-      ? {audio:true, video:false}
-      : {audio:false, video:{facingMode:{ideal:facing}}};
-    const obtained = await navigator.mediaDevices.getUserMedia(constraints);
-    const track = obtained.getTracks().find(t => t.kind === kind);
-    obtained.getTracks().filter(t => t !== track).forEach(t => t.stop());
-    if (!stream || !track) {
-      track?.stop();
-      return;
-    }
-    await swap(kind, track);
-  } catch (error) {
-    console.error(error);
-    alert("اجازه دسترسی به دوربین یا میکروفن داده نشد یا دستگاه در دسترس نیست.");
-  }
-}
-
-async function toggle(kind) {
-  if (!stream) return;
-  if (isOn(kind)) await swap(kind, dummy[kind]);
-  else await enable(kind);
-  labels();
-}
-
-$("mic").onclick = () => toggle("audio");
-$("cam").onclick = () => toggle("video");
-
-$("flip").onclick = async () => {
-  facing = facing === "user" ? "environment" : "user";
-  if (!isOn("video")) {
-    status("ابتدا دوربین را روشن کنید.");
-    return;
-  }
-  await swap("video", dummy.video);
-  await enable("video");
-  labels();
-};
-
-function endCall() {
-  if (!stream) return;
-  all({call:"end"});
-  for (const x of peers.values()) {
-    x.media?.close();
-    x.media = null;
-  }
-  stream.getTracks().forEach(track => track.stop());
-  dummy?.audio?.stop();
-  dummy?.video?.stop();
-  if (painter) clearInterval(painter);
-  painter = null;
-  if (audioContext && audioContext.state !== "closed") audioContext.close();
-  audioContext = null;
-  stream = null;
-  dummy = null;
-  $("grid").replaceChildren();
-  $("callbar").hidden = true;
-  $("call").hidden = true;
-  labels();
-}
-
-$("end").onclick = () => {
-  endCall();
-  if (history.state?.call) history.back();
-};
-$("hang").onclick = event => {
-  event.stopPropagation();
-  endCall();
-};
 
 function wipe() {
-  if (stream) endCall();
   if (peer && !peer.destroyed) peer.destroy();
   peer = null;
   peers.clear();
@@ -669,7 +433,6 @@ $("leave").onclick = async () => {
 };
 
 window.addEventListener("pagehide", () => {
-  if (stream) endCall();
   if (peer && !peer.destroyed) peer.destroy();
 });
 
