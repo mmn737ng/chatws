@@ -97,7 +97,7 @@ button:disabled{opacity:.5}
  <div id="info">
   <span>ساعت<b id="now"></b></span>
   <span>مدت گفتگو<b id="dur">00:00:00</b></span>
-  <span>افراد<b id="count">0/7</b></span>
+  <span>افراد<b id="count">0 نفر</b></span>
  </div>
  <button id="leave" class="red">خروج</button>
 </div>
@@ -150,7 +150,6 @@ const $ = id => document.getElementById(id);
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-const MAX_USERS = 7;
 const MAX_FILE = 25 * 1024 * 1024;
 
 const peers = new Map();
@@ -172,33 +171,27 @@ let retryGeneration = 0;
 let hostConnection = null;
 let hostRetryTimer = null;
 
-let reconnectingPeer = false;
-
 const OPTS = {
  debug:1,
  config:{
   iceTransportPolicy:"all",
   iceServers:[
    {urls:"stun:stun.relay.metered.ca:80"},
-
    {
     urls:"turn:global.relay.metered.ca:80",
     username:"fb476d561a5336ceeb947e9a",
     credential:"A1/325hSeP1IfIkV"
    },
-
    {
     urls:"turn:global.relay.metered.ca:80?transport=tcp",
     username:"fb476d561a5336ceeb947e9a",
     credential:"A1/325hSeP1IfIkV"
    },
-
    {
     urls:"turn:global.relay.metered.ca:443",
     username:"fb476d561a5336ceeb947e9a",
     credential:"A1/325hSeP1IfIkV"
    },
-
    {
     urls:"turns:global.relay.metered.ca:443?transport=tcp",
     username:"fb476d561a5336ceeb947e9a",
@@ -220,8 +213,15 @@ function clockText(t){
  return new Date(t).toLocaleTimeString("en-GB");
 }
 
+// فقط اعضایی که ورودشان تأیید شده است شمرده می‌شوند.
 function activeCount(){
- return peers.size + 1;
+ let count=1;
+
+ for(const x of peers.values()){
+  if(x.accepted && x.c.open)count++;
+ }
+
+ return count;
 }
 
 
@@ -349,15 +349,18 @@ function makeLink(url){
 
 
 // =====================================
-// ساعت
+// ساعت و شمارش اعضا
 // =====================================
 
 function tick(){
 
  $("now").textContent=clockText(Date.now());
 
- $("count").textContent=
-  activeCount()+"/"+MAX_USERS;
+ // فقط میزبان تعداد را از روی اتصال‌های خودش می‌نویسد.
+ // مهمان‌ها تعداد را از پیام presence میزبان می‌گیرند.
+ if(isHost){
+  $("count").textContent=activeCount()+" نفر";
+ }
 
  if(!since)return;
 
@@ -405,17 +408,26 @@ function broadcast(packet,except){
  }
 }
 
-function updateMembers(){
+async function updateMembers(){
 
  tick();
 
  if(isHost){
-  const packetPromise=makePacket({
-   count:activeCount(),
-   presence:true
-  });
 
-  packetPromise.then(p=>broadcast(p));
+  try{
+
+   const packet=await makePacket({
+    count:activeCount(),
+    presence:true
+   });
+
+   broadcast(packet);
+
+  }catch(e){
+
+   console.warn("Presence update:",e);
+
+  }
  }
 }
 
@@ -469,12 +481,6 @@ function hostConnectionHandler(c){
   return;
  }
 
- // ظرفیت ۶ عضو به علاوه میزبان
- if(peers.size>=MAX_USERS-1){
-  c.close();
-  return;
- }
-
  if(peers.has(c.peer)){
   c.close();
   return;
@@ -505,11 +511,6 @@ function hostConnectionHandler(c){
 
     if(!x.accepted){
 
-     if(activeCount()>MAX_USERS){
-      c.close();
-      return;
-     }
-
      x.accepted=true;
      x.name=String(m.name||"بی‌نام").slice(0,30);
 
@@ -523,7 +524,7 @@ function hostConnectionHandler(c){
 
      if(c.open)c.send(welcome);
 
-     updateMembers();
+     await updateMembers();
 
     }
 
@@ -653,14 +654,6 @@ function connectToHost(){
 
     if(m.from!==room)return;
 
-    if(m.full){
-
-     status("ظرفیت گفتگو تکمیل است (۷ نفر).");
-     c.close();
-     return;
-
-    }
-
     if(m.welcome){
 
      welcomed=true;
@@ -670,6 +663,9 @@ function connectToHost(){
      since=m.since||since;
 
      $("setup").hidden=true;
+
+     // نمایش تعداد اولیه اعضا
+     $("count").textContent=m.count+" نفر";
 
      status("با موفقیت به گفتگو متصل شدید.");
 
@@ -683,7 +679,8 @@ function connectToHost(){
 
     if(m.presence){
 
-     $("count").textContent=m.count+"/7";
+     // دریافت تعداد به‌روز از میزبان
+     $("count").textContent=m.count+" نفر";
      return;
 
     }
@@ -779,6 +776,9 @@ function createPeer(host,allowFallback){
 
  isHost=host;
 
+ // مقدار اولیه شمارش
+ $("count").textContent=isHost?"1 نفر":"0 نفر";
+
  status(
   isHost
   ?"در حال ایجاد اتاق..."
@@ -859,7 +859,6 @@ function createPeer(host,allowFallback){
 
   if(e.type==="unavailable-id" && isHost && allowFallback){
 
-   // اتاق از قبل توسط میزبان دیگری ایجاد شده
    createPeer(false,false);
    return;
 
@@ -932,8 +931,6 @@ function recoverConnection(){
 
    peer.reconnect();
 
-   // اگر بازیابی سیگنال‌دهی موفق نشد،
-   // بعداً Peer دوباره ساخته می‌شود.
    const old=peer;
 
    setTimeout(()=>{
@@ -1029,9 +1026,6 @@ $("go").onclick=async()=>{
   retryAttempt=0;
   since=Date.now();
 
-  // ابتدا تلاش می‌کند میزبان شود.
-  // اگر شناسه قبلاً گرفته شده باشد،
-  // به عنوان عضو وارد می‌شود.
   createPeer(true,true);
 
  }catch(e){
