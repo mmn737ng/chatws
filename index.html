@@ -101,7 +101,15 @@ footer{
 
 #callArea{background:#111;border:1px solid #333;border-radius:12px;padding:12px;margin:10px 0}
 .videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
-.videos video{width:100%;max-height:300px;background:#050505;border-radius:9px}
+.callTile{min-width:0;background:#191919;border:1px solid #333;border-radius:9px;padding:7px}
+.callTile small{display:block;margin:2px 0 7px}
+.callTile video{width:100%;max-height:300px;aspect-ratio:16/9;object-fit:cover;background:#050505;border-radius:7px}
+.callTile audio{width:100%}
+.callTile .audioOnly{
+ min-height:80px;display:flex;align-items:center;justify-content:center;
+ color:#d83245;font-size:13px
+}
+#callInfo{font-size:11px;color:#aaa;margin-bottom:9px}
 
 #replyBar{
  background:#29151a;border-left:3px solid #b52a40;padding:8px;
@@ -146,7 +154,7 @@ footer{
  .actions button{min-width:0;padding:8px 6px;font-size:10px;flex:1 1 28%}
  #notice{font-size:10px;padding:5px}
  .videos{grid-template-columns:1fr 1fr}
- .videos video{max-height:180px}
+ .callTile video{max-height:180px}
  #replyBar{font-size:11px;padding:7px}
  #preview{max-width:130px;max-height:100px}
 }
@@ -175,7 +183,6 @@ footer{
 
 <main>
 <section id="welcome">
-
  <div class="panel">
   <h3>Your display name</h3>
   <input id="nameInput" maxlength="24" placeholder="Enter your name">
@@ -198,7 +205,6 @@ footer{
 </section>
 
 <section id="chat" class="hidden">
-
  <div class="panel roomTop">
   <div>
    <small>ROOM PASSWORD</small>
@@ -232,14 +238,12 @@ footer{
  </div>
 
  <div id="callArea" class="hidden">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
    <b id="callTitle">Call</b>
-   <button class="danger" onclick="endCall()">End call</button>
+   <button class="danger" onclick="endCall()">Leave call</button>
   </div>
-  <div class="videos">
-   <div><small>YOU</small><video id="localVideo" autoplay muted playsinline></video></div>
-   <div><small>REMOTE</small><video id="remoteVideo" autoplay playsinline></video></div>
-  </div>
+  <div id="callInfo">Connecting...</div>
+  <div class="videos" id="videos"></div>
  </div>
 
  <div id="messages"></div>
@@ -247,7 +251,6 @@ footer{
 </main>
 
 <footer id="chatFooter" class="hidden">
-
  <div id="replyBar" class="hidden">
   <span id="replyText"></span>
   <button class="secondary" onclick="cancelReply()">Cancel</button>
@@ -273,6 +276,8 @@ footer{
   <button class="secondary" onclick="toggleRecording()" id="recordBtn">Voice message</button>
   <button class="secondary" onclick="startCall(false)">Voice call</button>
   <button onclick="startCall(true)">Video call</button>
+  <button class="secondary" onclick="startGroupCall(false)">Call Everyone · Voice</button>
+  <button onclick="startGroupCall(true)">Call Everyone · Video</button>
   <button class="danger" onclick="leaveRoom()">Leave room</button>
  </div>
 
@@ -309,10 +314,15 @@ let peer=null,host=false,roomCode="",hostId="";
 let connections=new Map(),myId="",myName="Member";
 let fileParts={},objectUrls=new Set();
 let replyTo=null,photoFile=null,recorder=null,recordChunks=[];
-let call=null,incomingCall=null,localStream=null,remoteStream=null;
 let sessionStart=0,timerInterval=null,leaving=false;
-let clientNames={};
-let knownMembers={};
+let clientNames={},knownMembers={};
+
+/* Group call state */
+let activeCall=null;
+let localStream=null;
+let callConnections=new Map();
+let callTiles=new Map();
+let preparingCall=false;
 
 function status(t){$("status").textContent="● "+t}
 function makeId(){return Date.now()+"-"+Math.random().toString(36).slice(2,10)}
@@ -360,6 +370,8 @@ document.addEventListener("click",e=>{
  if(wrap&&!wrap.contains(e.target))$("membersDropdown").classList.add("hidden");
 });
 
+/* ---------------- ROOM CONNECTIONS ---------------- */
+
 function registerConnection(c){
  connections.set(c.peer,c);
 
@@ -375,12 +387,16 @@ function registerConnection(c){
   delete clientNames[c.peer];
   updateMembers();
 
+  if(activeCall&&activeCall.participants[c.peer]){
+   delete activeCall.participants[c.peer];
+   broadcastCallParticipants();
+   removeCallTile(c.peer);
+   closePeerCall(c.peer);
+  }
+
   if(host){
    broadcast({type:"member-left",id:c.peer});
-   if(connections.size===0){
-    // Host remains the room owner until the host leaves.
-    status("Waiting for members");
-   }
+   if(connections.size===0)status("Waiting for members");
   }else if(connections.size===0&&!leaving){
    status("Connection lost");
   }
@@ -391,25 +407,19 @@ function registerConnection(c){
 
 function updateMembers(){
  knownMembers={};
-
  knownMembers[myId]={id:myId,name:myName};
 
  if(host){
   connections.forEach((c,id)=>{
-   if(c.open){
-    knownMembers[id]={id,name:clientNames[id]||"Member"};
-   }
+   if(c.open)knownMembers[id]={id,name:clientNames[id]||"Member"};
   });
  }else{
   knownMembers[hostId]={id:hostId,name:"Host"};
  }
 
  const list=Object.values(knownMembers);
- const count=list.length;
-
- $("membersCount").textContent=count+" members";
- $("memberButtonCount").textContent=count;
-
+ $("membersCount").textContent=list.length+" members";
+ $("memberButtonCount").textContent=list.length;
  $("membersPanel").innerHTML="";
 
  list.forEach(m=>{
@@ -419,7 +429,7 @@ function updateMembers(){
   $("membersPanel").append(e);
  });
 
- $("callTargetArea").classList.toggle("hidden",!host||count<2);
+ $("callTargetArea").classList.toggle("hidden",!host||list.length<2);
  $("callTarget").innerHTML="";
 
  if(host){
@@ -429,14 +439,26 @@ function updateMembers(){
    o.textContent=m.name;
    $("callTarget").append(o);
   });
- }
 
- if(host){
   broadcast({
    type:"members",
    members:list.map(m=>({id:m.id,name:m.name}))
   });
  }
+}
+
+function renderReceivedMembers(){
+ const list=Object.values(knownMembers);
+ $("membersCount").textContent=list.length+" members";
+ $("memberButtonCount").textContent=list.length;
+ $("membersPanel").innerHTML="";
+
+ list.forEach(m=>{
+  const e=document.createElement("span");
+  e.className="member";
+  e.textContent="● "+(m.id===myId?m.name+" (You)":m.name);
+  $("membersPanel").append(e);
+ });
 }
 
 async function createRoom(){
@@ -469,7 +491,7 @@ async function createRoom(){
   if(!success)throw Error("Room creation failed");
 
   peer.on("connection",c=>registerConnection(c));
-  peer.on("call",receiveCall);
+  peer.on("call",receivePeerCall);
 
   showChat();
   updateMembers();
@@ -514,7 +536,7 @@ async function joinRoom(){
    });
   });
 
-  peer.on("call",receiveCall);
+  peer.on("call",receivePeerCall);
 
   peer.on("error",e=>{
    status("Connection error");
@@ -527,6 +549,8 @@ async function joinRoom(){
  }
 }
 
+/* ---------------- DATA MESSAGES ---------------- */
+
 function handleData(c,d){
  if(!d||!d.type)return;
 
@@ -536,59 +560,96 @@ function handleData(c,d){
    c.send({type:"welcome",hostId:myId});
    updateMembers();
   }
+  return;
  }
 
  if(d.type==="welcome"&&!host){
   hostId=d.hostId;
+  return;
  }
 
  if(d.type==="members"&&!host){
   knownMembers={};
-  (d.members||[]).forEach(m=>{
-   knownMembers[m.id]=m;
-  });
+  (d.members||[]).forEach(m=>knownMembers[m.id]=m);
   renderReceivedMembers();
+  return;
  }
 
  if(d.type==="member-left"&&!host){
   delete knownMembers[d.id];
   renderReceivedMembers();
+  return;
+ }
+
+ /* Call signaling messages */
+ if(d.type==="call-request"&&host){
+  handleCallRequest(c,d);
+  return;
+ }
+
+ if(d.type==="call-invite"&&!host){
+  handleCallInvite(d);
+  return;
+ }
+
+ if(d.type==="call-accept"&&host){
+  handleCallAccept(c,d);
+  return;
+ }
+
+ if(d.type==="call-decline"&&host){
+  broadcast({type:"call-declined",id:c.peer,name:clientNames[c.peer]||"Member"});
+  return;
+ }
+
+ if(d.type==="call-declined"&&!host){
+  addMessage("SYSTEM",(d.name||"A member")+" declined the call.",false);
+  return;
+ }
+
+ if(d.type==="call-participants"&&!host){
+  if(activeCall&&d.callId===activeCall.id){
+   syncCallParticipants(d.participants||[]);
+  }
+  return;
+ }
+
+ if(d.type==="call-leave"&&host){
+  handleCallLeave(c.peer,d);
+  return;
+ }
+
+ if(d.type==="call-end"){
+  if(activeCall&&d.callId===activeCall.id){
+   endCall(false);
+   addMessage("SYSTEM","The group call has ended.",false);
+  }
+  return;
  }
 
  if(d.type==="text"){
   addMessage(d.sender||"Member",d.text,false,d.id,d.reply);
   if(host)broadcast(d,c);
   sendAck(d.id);
+  return;
  }
 
  if(d.type==="file"){
   receiveFile(d,false);
   if(host)broadcast(d,c);
+  return;
  }
 
  if(d.type==="ack"){
   const el=document.querySelector('[data-message-id="'+CSS.escape(d.id)+'"] .meta');
   if(el)el.textContent="Delivered";
+  return;
  }
 
  if(d.type==="read"){
   const el=document.querySelector('[data-message-id="'+CSS.escape(d.id)+'"] .meta');
   if(el)el.textContent="Read";
  }
-}
-
-function renderReceivedMembers(){
- const list=Object.values(knownMembers);
- $("membersCount").textContent=list.length+" members";
- $("memberButtonCount").textContent=list.length;
- $("membersPanel").innerHTML="";
-
- list.forEach(m=>{
-  const e=document.createElement("span");
-  e.className="member";
-  e.textContent="● "+(m.id===myId?m.name+" (You)":m.name);
-  $("membersPanel").append(e);
- });
 }
 
 function broadcast(data,except){
@@ -599,21 +660,21 @@ function broadcast(data,except){
  });
 }
 
+function sendToHost(data){
+ const c=connections.get(hostId)||Array.from(connections.values()).find(x=>x.open);
+ if(c&&c.open)c.send(data);
+ else alert("Not connected to the room host.");
+}
+
 function sendAck(id){
  if(!id)return;
  if(host)broadcast({type:"ack",id});
- else{
-  const c=connections.get(hostId);
-  if(c&&c.open)c.send({type:"ack",id});
- }
+ else sendToHost({type:"ack",id});
 }
 
 function sendRead(id){
  if(host)broadcast({type:"read",id});
- else{
-  const c=connections.get(hostId);
-  if(c&&c.open)c.send({type:"read",id});
- }
+ else sendToHost({type:"read",id});
 }
 
 function sendPacket(d){
@@ -636,19 +697,20 @@ function sendPacket(d){
  }
 }
 
+/* ---------------- TEXT CHAT ---------------- */
+
 function sendText(){
  const text=$("messageInput").value.trim();
  if(!text)return;
 
- const d={
+ sendPacket({
   type:"text",
   id:makeId(),
   text,
   sender:myName,
   reply:replyTo
- };
+ });
 
- sendPacket(d);
  $("messageInput").value="";
  cancelReply();
 }
@@ -699,6 +761,8 @@ function cancelReply(){
  replyTo=null;
  $("replyBar").classList.add("hidden");
 }
+
+/* ---------------- FILES ---------------- */
 
 async function sendFile(file){
  if(!file)return;
@@ -774,7 +838,6 @@ function receiveFile(d,mine=false){
 
  const name=document.createElement("div");
  name.textContent=f.name;
-
  div.append(label,name);
 
  if(f.mime.startsWith("image/")){
@@ -847,10 +910,9 @@ function openViewer(url,type){
 
  const el=document.createElement(type==="video"?"video":"img");
  el.src=url;
-
  if(type==="video")el.controls=true;
-
  el.onclick=e=>e.stopPropagation();
+
  v.append(el);
  $("mediaViewer").classList.remove("hidden");
 }
@@ -859,6 +921,8 @@ function closeViewer(){
  $("mediaViewer").classList.add("hidden");
  $("viewerContent").innerHTML="";
 }
+
+/* ---------------- VOICE MESSAGES ---------------- */
 
 async function toggleRecording(){
  if(recorder&&recorder.state==="recording"){
@@ -907,10 +971,37 @@ async function toggleRecording(){
  }
 }
 
-/* Calls */
+/* ---------------- GROUP CALL SYSTEM ---------------- */
+
+function getHostName(){
+ return host?myName:(knownMembers[hostId]?.name||"Host");
+}
+
+async function getCallStream(video){
+ if(localStream&&localStream.getTracks().some(t=>t.readyState==="live")){
+  return localStream;
+ }
+
+ localStream=await navigator.mediaDevices.getUserMedia({
+  audio:true,
+  video:video?{facingMode:"user"}:false
+ });
+
+ return localStream;
+}
+
+function makeCallId(){
+ return "call-"+makeId();
+}
+
 async function startCall(video){
  if(!peer){
   alert("Join or create a room first.");
+  return;
+ }
+
+ if(activeCall||preparingCall){
+  alert("You are already in a call.");
   return;
  }
 
@@ -926,113 +1017,405 @@ async function startCall(video){
    $("membersDropdown").classList.remove("hidden");
    return;
   }
-  await placeCall(target,video);
+
+  await beginHostCall([target],video);
  }else{
-  await placeCall(hostId,video);
+  sendToHost({type:"call-request",video:!!video,mode:"personal"});
  }
 }
 
-async function placeCall(target,video){
- try{
-  localStream=await navigator.mediaDevices.getUserMedia({
-   audio:true,
-   video:video?{facingMode:"user"}:false
-  });
-
-  $("localVideo").srcObject=localStream;
-  $("localVideo").style.display=video?"block":"none";
-
-  $("callTitle").textContent=video?"Video call":"Voice call";
-  $("callArea").classList.remove("hidden");
-
-  call=peer.call(target,localStream,{metadata:{video}});
-  attachCall(call);
-
- }catch(e){
-  alert("Camera/microphone unavailable: "+e.message);
-  endCall();
- }
-}
-
-function receiveCall(c){
- incomingCall=c;
-
- const video=!!(c.metadata&&c.metadata.video);
- const accepted=confirm((video?"Video":"Voice")+" call incoming. Accept?");
-
- if(!accepted){
-  c.close();
-  incomingCall=null;
+async function startGroupCall(video){
+ if(!peer){
+  alert("Join or create a room first.");
   return;
  }
 
- acceptIncoming(video);
+ if(activeCall||preparingCall){
+  alert("You are already in a call.");
+  return;
+ }
+
+ if(!navigator.mediaDevices?.getUserMedia){
+  alert("Calls require HTTPS.");
+  return;
+ }
+
+ if(host){
+  const targets=Array.from(connections.entries())
+   .filter(([id,c])=>c.open)
+   .map(([id])=>id);
+
+  if(!targets.length){
+   alert("There are no other online members.");
+   return;
+  }
+
+  await beginHostCall(targets,video);
+ }else{
+  sendToHost({type:"call-request",video:!!video,mode:"everyone"});
+ }
 }
 
-async function acceptIncoming(video){
- if(!incomingCall)return;
+async function handleCallRequest(c,d){
+ if(activeCall||preparingCall){
+  c.send({type:"call-decline"});
+  return;
+ }
+
+ const kind=d.video?"Video":"Voice";
+ const scope=d.mode==="everyone"?"group":"personal";
+
+ const ok=confirm(
+  (clientNames[c.peer]||"A member")+" is requesting a "+kind+" "+scope+" call. Allow?"
+ );
+
+ if(!ok){
+  c.send({type:"call-decline"});
+  return;
+ }
+
+ if(d.mode==="everyone"){
+  const targets=Array.from(connections.entries())
+   .filter(([id,x])=>x.open)
+   .map(([id])=>id);
+
+  await beginHostCall(targets,d.video);
+ }else{
+  await beginHostCall([c.peer],d.video);
+ }
+}
+
+async function beginHostCall(targets,video){
+ if(preparingCall||activeCall)return;
+
+ preparingCall=true;
 
  try{
-  localStream=await navigator.mediaDevices.getUserMedia({
-   audio:true,
-   video:video?{facingMode:"user"}:false
+  await getCallStream(video);
+
+  activeCall={
+   id:makeCallId(),
+   video:!!video,
+   participants:{
+    [myId]:{id:myId,name:myName}
+   },
+   invited:new Set(targets)
+  };
+
+  showCallUI();
+  updateCallInfo();
+
+  targets.forEach(id=>{
+   const c=connections.get(id);
+   if(c&&c.open){
+    c.send({
+     type:"call-invite",
+     callId:activeCall.id,
+     video:!!video,
+     hostId:myId,
+     hostName:myName
+    });
+   }
   });
 
-  $("localVideo").srcObject=localStream;
-  $("localVideo").style.display=video?"block":"none";
-
-  $("callTitle").textContent=video?"Video call":"Voice call";
-  $("callArea").classList.remove("hidden");
-
-  incomingCall.answer(localStream);
-  attachCall(incomingCall);
-
+  status("Calling...");
  }catch(e){
   alert("Could not access camera/microphone: "+e.message);
-  incomingCall.close();
-  endCall();
+  endCall(false);
+ }finally{
+  preparingCall=false;
  }
 }
 
-function attachCall(c){
- call=c;
+async function handleCallInvite(d){
+ if(activeCall||preparingCall){
+  sendToHost({type:"call-decline",callId:d.callId});
+  return;
+ }
+
+ const kind=d.video?"Video":"Voice";
+ const ok=confirm((d.hostName||"Host")+" is inviting you to a "+kind+" call. Accept?");
+
+ if(!ok){
+  sendToHost({type:"call-decline",callId:d.callId});
+  return;
+ }
+
+ preparingCall=true;
+
+ try{
+  await getCallStream(!!d.video);
+
+  activeCall={
+   id:d.callId,
+   video:!!d.video,
+   participants:{
+    [myId]:{id:myId,name:myName},
+    [d.hostId]:{id:d.hostId,name:d.hostName||"Host"}
+   },
+   invited:new Set()
+  };
+
+  showCallUI();
+  updateCallInfo();
+
+  sendToHost({type:"call-accept",callId:d.callId});
+  status("Joining call");
+ }catch(e){
+  sendToHost({type:"call-decline",callId:d.callId});
+  alert("Could not access camera/microphone: "+e.message);
+  endCall(false);
+ }finally{
+  preparingCall=false;
+ }
+}
+
+function handleCallAccept(c,d){
+ if(!activeCall||d.callId!==activeCall.id)return;
+
+ activeCall.participants[c.peer]={
+  id:c.peer,
+  name:clientNames[c.peer]||"Member"
+ };
+
+ broadcastCallParticipants();
+ updateCallInfo();
+ connectCallPeers();
+ status("Group call active");
+}
+
+function broadcastCallParticipants(){
+ if(!host||!activeCall)return;
+
+ const participants=Object.values(activeCall.participants);
+ broadcast({
+  type:"call-participants",
+  callId:activeCall.id,
+  participants
+ });
+}
+
+function syncCallParticipants(participants){
+ if(!activeCall)return;
+
+ const next={};
+ participants.forEach(p=>next[p.id]=p);
+ next[myId]=next[myId]||{id:myId,name:myName};
+
+ activeCall.participants=next;
+
+ Array.from(callConnections.keys()).forEach(id=>{
+  if(!next[id])closePeerCall(id);
+ });
+
+ updateCallInfo();
+ connectCallPeers();
+}
+
+function updateCallInfo(){
+ if(!activeCall)return;
+
+ const count=Object.keys(activeCall.participants).length;
+ $("callInfo").textContent=count+" participant"+(count===1?"":"s")+" · "+(activeCall.video?"Video":"Voice");
+ $("callTitle").textContent=activeCall.video?"Group video call":"Group voice call";
+}
+
+function showCallUI(){
+ $("callArea").classList.remove("hidden");
+ $("videos").innerHTML="";
+ callTiles.clear();
+
+ addCallTile(myId,myName,true,localStream);
+}
+
+function addCallTile(id,name,isLocal,stream){
+ let tile=callTiles.get(id);
+
+ if(!tile){
+  tile=document.createElement("div");
+  tile.className="callTile";
+  tile.dataset.peerId=id;
+
+  const label=document.createElement("small");
+  label.textContent=isLocal?"YOU":name;
+  tile.append(label);
+
+  if(activeCall&&activeCall.video){
+   const video=document.createElement("video");
+   video.autoplay=true;
+   video.playsInline=true;
+   video.muted=!!isLocal;
+   tile.append(video);
+  }else{
+   const audioLabel=document.createElement("div");
+   audioLabel.className="audioOnly";
+   audioLabel.textContent=isLocal?"MICROPHONE ACTIVE":"VOICE CONNECTED";
+   tile.append(audioLabel);
+
+   const audio=document.createElement("audio");
+   audio.autoplay=true;
+   audio.playsInline=true;
+   audio.muted=!!isLocal;
+   tile.append(audio);
+  }
+
+  $("videos").append(tile);
+  callTiles.set(id,tile);
+ }
+
+ if(stream){
+  const media=tile.querySelector("video")||tile.querySelector("audio");
+  if(media){
+   media.srcObject=stream;
+   media.play().catch(()=>{});
+  }
+ }
+}
+
+function connectCallPeers(){
+ if(!activeCall||!localStream||!peer)return;
+
+ const ids=Object.keys(activeCall.participants).filter(id=>id!==myId);
+
+ ids.forEach(id=>{
+  /* Only the alphabetically smaller peer initiates.
+     This avoids duplicate peer-to-peer calls. */
+  if(myId.localeCompare(id)>=0)return;
+  if(callConnections.has(id))return;
+
+  try{
+   const c=peer.call(id,localStream,{
+    metadata:{
+     callId:activeCall.id,
+     video:activeCall.video,
+     from:myId
+    }
+   });
+
+   attachPeerCall(c,id);
+  }catch(e){}
+ });
+}
+
+function receivePeerCall(c){
+ const meta=c.metadata||{};
+
+ if(!activeCall||meta.callId!==activeCall.id){
+  c.close();
+  return;
+ }
+
+ if(!activeCall.participants[c.peer]){
+  activeCall.participants[c.peer]={
+   id:c.peer,
+   name:knownMembers[c.peer]?.name||"Member"
+  };
+ }
+
+ if(!localStream){
+  getCallStream(activeCall.video)
+   .then(stream=>{
+    c.answer(stream);
+    attachPeerCall(c,c.peer);
+   })
+   .catch(()=>{
+    c.close();
+   });
+ }else{
+  c.answer(localStream);
+  attachPeerCall(c,c.peer);
+ }
+}
+
+function attachPeerCall(c,id){
+ if(callConnections.has(id)){
+  try{callConnections.get(id).close()}catch(e){}
+ }
+
+ callConnections.set(id,c);
 
  c.on("stream",stream=>{
-  remoteStream=stream;
-  $("remoteVideo").srcObject=stream;
+  const name=activeCall?.participants[id]?.name||knownMembers[id]?.name||"Member";
+  addCallTile(id,name,false,stream);
  });
 
- c.on("close",endCall);
+ c.on("close",()=>{
+  if(callConnections.get(id)===c){
+   callConnections.delete(id);
+   removeCallTile(id);
+  }
+ });
+
  c.on("error",()=>{
-  status("Call error");
-  endCall();
+  if(callConnections.get(id)===c){
+   callConnections.delete(id);
+   removeCallTile(id);
+  }
  });
 }
 
-function endCall(){
- if(call){
-  try{call.close()}catch(e){}
+function removeCallTile(id){
+ const tile=callTiles.get(id);
+ if(tile)tile.remove();
+ callTiles.delete(id);
+}
+
+function closePeerCall(id){
+ const c=callConnections.get(id);
+ if(c){
+  callConnections.delete(id);
+  try{c.close()}catch(e){}
+ }
+ removeCallTile(id);
+}
+
+function handleCallLeave(id,d){
+ if(!activeCall||d.callId!==activeCall.id)return;
+
+ delete activeCall.participants[id];
+ closePeerCall(id);
+ broadcastCallParticipants();
+ updateCallInfo();
+
+ if(Object.keys(activeCall.participants).length<=1){
+  broadcast({type:"call-end",callId:activeCall.id});
+  endCall(false);
+ }
+}
+
+function endCall(notify=true){
+ if(!activeCall&&!localStream)return;
+
+ const old=activeCall;
+
+ if(notify&&old){
+  if(host){
+   broadcast({type:"call-end",callId:old.id});
+  }else{
+   sendToHost({type:"call-leave",callId:old.id});
+  }
  }
 
- call=null;
- incomingCall=null;
+ callConnections.forEach(c=>{
+  try{c.close()}catch(e){}
+ });
+ callConnections.clear();
 
- if(localStream)localStream.getTracks().forEach(t=>t.stop());
- if(remoteStream)remoteStream.getTracks().forEach(t=>t.stop());
-
+ if(localStream){
+  localStream.getTracks().forEach(t=>t.stop());
+ }
  localStream=null;
- remoteStream=null;
 
- $("localVideo").srcObject=null;
- $("remoteVideo").srcObject=null;
+ activeCall=null;
+ callTiles.clear();
+
+ $("videos").innerHTML="";
  $("callArea").classList.add("hidden");
+
+ status(host?"Room ready":"Connected");
 }
 
-function copyCode(){
- navigator.clipboard.writeText(roomCode)
- .then(()=>alert("Room code copied"))
- .catch(()=>alert(roomCode));
-}
+/* ---------------- ROOM CLEANUP ---------------- */
 
 function cleanupLocal(){
  clearChat();
@@ -1061,10 +1444,16 @@ function leaveRoom(){
  if(leaving)return;
  leaving=true;
 
- endCall();
+ if(activeCall)endCall(true);
 
  if(recorder&&recorder.state==="recording"){
   recorder.stop();
+ }
+
+ if(host){
+  broadcast({type:"room-close"});
+ }else{
+  sendToHost({type:"member-left",id:myId});
  }
 
  if(peer){
@@ -1093,8 +1482,14 @@ function leaveRoom(){
  leaving=false;
 }
 
+function copyCode(){
+ navigator.clipboard.writeText(roomCode)
+ .then(()=>alert("Room code copied"))
+ .catch(()=>alert(roomCode));
+}
+
 window.addEventListener("beforeunload",()=>{
- endCall();
+ if(activeCall)endCall(true);
 
  if(recorder&&recorder.state==="recording"){
   recorder.stop();
