@@ -39,7 +39,7 @@ button{background:var(--me);color:#fff;border:0}
   <div id="info">
     <span>ساعت<b id="now"></b></span><span>مدت گفتگو<b id="dur">00:00:00</b></span><span>افراد<b id="count">0</b></span>
   </div>
-  <button id="startCall" hidden>تماس</button><button id="leave" class="red">خروج</button>
+  <button id="startCall">تماس</button><button id="leave" class="red">خروج</button>
 </div>
 <div id="callbar" hidden><span>تماس در جریان است؛ برای بازگشت بزنید</span><button id="hang" class="red">قطع</button></div>
 <div id="setup">
@@ -47,7 +47,7 @@ button{background:var(--me);color:#fff;border:0}
   <input id="pass" type="password" placeholder="رمز مشترک (حداقل ۱۲ حرف)" autocomplete="off">
   <button id="go">وصل شو</button>
 </div>
-<div id="status" dir="rtl">همه همان رمز را وارد کنند.</div>
+<div id="status" dir="rtl">نسخه ۵ — همه همان رمز را وارد کنند.</div>
 <div id="log"></div>
 <div id="bar">
   <button id="attach">فایل</button><input id="file" type="file" accept="image/*,video/*" hidden>
@@ -276,6 +276,7 @@ function minimize() {
   $("callbar").hidden = !stream;
 }
 $("startCall").onclick = () => {
+  if (!ready().length) return status("اول باید کسی وصل شود، بعد تماس بگیرید.");
   if (!stream) {
     dummy = makeDummy();
     stream = new MediaStream([dummy.audio, dummy.video]);
