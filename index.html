@@ -6,143 +6,78 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#090909">
 <title>Chat by MMN</title>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#090909;color:#eee;font-family:Arial,Tahoma,sans-serif}
 .app{width:100%;height:100dvh;display:flex;flex-direction:column;background:#101010;overflow:hidden}
-
-header{
- height:62px;padding:10px 20px;border-bottom:1px solid #252525;
- display:flex;align-items:center;justify-content:space-between;flex-shrink:0
-}
+header{height:62px;padding:10px 20px;border-bottom:1px solid #252525;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
 .logo{font-size:20px;font-weight:bold;letter-spacing:1px}
 .logo span{color:#d83245}
-.headerRight{display:flex;align-items:center;gap:14px;text-align:right}
+.headerRight{text-align:right}
 .status{font-size:11px;color:#c34a59}
 .clock{font-size:13px;color:#ddd;font-variant-numeric:tabular-nums}
-
 main{flex:1;overflow:auto;padding:18px;width:100%;max-width:1600px;margin:auto}
 .panel{background:#151515;border:1px solid #292929;border-radius:12px;padding:17px;margin-bottom:12px}
-
-input,button,select{font:inherit}
-input,select{
- background:#0d0d0d;border:1px solid #333;color:white;
- padding:12px;border-radius:8px;width:100%;margin:7px 0;outline:none
-}
-input:focus,select:focus{border-color:#922033}
-button{
- border:0;border-radius:8px;padding:11px 15px;
- background:#811b2b;color:white;font-weight:bold;cursor:pointer
-}
+input,button{font:inherit}
+input{background:#0d0d0d;border:1px solid #333;color:white;padding:12px;border-radius:8px;width:100%;margin:7px 0;outline:none}
+input:focus{border-color:#922033}
+button{border:0;border-radius:8px;padding:11px 15px;background:#811b2b;color:white;font-weight:bold;cursor:pointer}
 button.secondary{background:#252525;color:#eee}
 button.danger{background:#52151f}
 button:disabled{opacity:.5;cursor:not-allowed}
 .hidden{display:none!important}
 small{color:#888}
-
 #messages{display:flex;flex-direction:column;gap:10px;padding:10px 0}
-.msg{
- max-width:min(78%,700px);background:#202020;padding:11px 14px;
- border-radius:11px;align-self:flex-start;overflow-wrap:anywhere;cursor:pointer
-}
+.msg{max-width:min(78%,700px);background:#202020;padding:11px 14px;border-radius:11px;align-self:flex-start;overflow-wrap:anywhere;cursor:pointer}
 .msg.mine{align-self:flex-end;background:#701b28}
 .msg .sender{font-size:11px;color:#e99aa5;margin-bottom:5px}
 .msg .body{white-space:pre-wrap;overflow-wrap:anywhere}
-.msg img,.msg video{
- max-width:100%;max-height:350px;border-radius:8px;margin-top:7px;cursor:zoom-in
-}
+.msg img,.msg video{max-width:100%;max-height:350px;border-radius:8px;margin-top:7px;cursor:zoom-in}
 .msg audio{max-width:100%;margin-top:7px}
 .msg a{color:#ffc1ca}
-.msg .reply{
- border-left:3px solid #c34a59;padding:6px 9px;margin-bottom:7px;
- background:#111;border-radius:5px;font-size:12px;color:#bbb
-}
+.msg .reply{border-left:3px solid #c34a59;padding:6px 9px;margin-bottom:7px;background:#111;border-radius:5px;font-size:12px;color:#bbb}
 .msg .meta{font-size:10px;color:#aaa;margin-top:6px}
-
-footer{
- padding:10px 18px;border-top:1px solid #292929;
- background:#121212;width:100%;flex-shrink:0
-}
-.composer{
- display:flex;gap:7px;align-items:center;
- max-width:1600px;margin:auto;direction:ltr
-}
+footer{padding:10px 18px;border-top:1px solid #292929;background:#121212;width:100%;flex-shrink:0}
+.composer{display:flex;gap:7px;align-items:center;max-width:1600px;margin:auto;direction:ltr}
 .composer input{flex:1;min-width:0;margin:0;padding:12px}
 #sendBtn{order:3;min-width:45px}
 #fileBtn{order:2}
 #messageInput{order:1}
-
-.actions{
- display:flex;gap:7px;max-width:1600px;
- margin:8px auto 0;flex-wrap:wrap
-}
+.actions{display:flex;gap:7px;max-width:1600px;margin:8px auto 0;flex-wrap:wrap}
 .actions button{flex:1;min-width:100px;padding:10px 11px;font-size:12px}
-
 #notice{font-size:11px;color:#777;text-align:center;padding:7px}
 #roomDisplay{font-size:21px;color:#d64b5d;letter-spacing:3px}
 #timer{font-size:16px;font-variant-numeric:tabular-nums}
-
-.roomTop{
- display:flex;align-items:center;justify-content:space-between;
- gap:10px;flex-wrap:wrap
-}
+.roomTop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .roomTools{display:flex;align-items:center;gap:12px}
-
-#callArea{
- background:#111;border:1px solid #493039;border-radius:12px;
- padding:12px;margin:10px 0
-}
+#callArea{background:#111;border:1px solid #493039;border-radius:12px;padding:12px;margin:10px 0}
 #callStatus{font-size:12px;color:#d98794;margin:8px 0}
-.videos{
- display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px
-}
-.videoTile{
- min-width:0;background:#191919;border:1px solid #333;
- border-radius:9px;padding:7px;overflow:hidden
-}
+.videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.videoTile{min-width:0;background:#191919;border:1px solid #333;border-radius:9px;padding:7px;overflow:hidden}
 .videoTile small{display:block;margin-bottom:6px}
-.videoTile video{
- width:100%;max-height:300px;min-height:110px;
- background:#050505;border-radius:7px;object-fit:cover
-}
+.videoTile video{width:100%;max-height:300px;min-height:110px;background:#050505;border-radius:7px;object-fit:cover}
 .videoTile audio{width:100%}
-.videoTile .audioOnly{
- height:90px;display:flex;align-items:center;justify-content:center;
- color:#d98794;font-size:13px
-}
-
-#replyBar{
- background:#29151a;border-left:3px solid #b52a40;padding:8px;
- margin:7px 0;border-radius:5px;display:flex;
- justify-content:space-between;align-items:center;gap:8px;font-size:12px
-}
+.videoTile .audioOnly{height:90px;display:flex;align-items:center;justify-content:center;color:#d98794;font-size:13px}
+#replyBar{background:#29151a;border-left:3px solid #b52a40;padding:8px;margin:7px 0;border-radius:5px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
 #preview{max-width:200px;max-height:140px;border-radius:8px}
 #photoPreview{padding:7px 0}
-#mediaViewer{
- position:fixed;inset:0;background:#000e;z-index:20;
- display:flex;align-items:center;justify-content:center;padding:18px
-}
+#mediaViewer{position:fixed;inset:0;background:#000e;z-index:20;display:flex;align-items:center;justify-content:center;padding:18px}
 #mediaViewer img,#mediaViewer video{max-width:95vw;max-height:88vh}
 #viewerClose{position:absolute;top:15px;right:15px;z-index:2}
-
 @media(max-width:600px){
  header{height:53px;padding:7px 12px}
  .logo{font-size:16px;letter-spacing:.5px}
- .headerRight{gap:9px}
- .status{font-size:10px}
- .clock{font-size:11px}
+ .status{font-size:10px}.clock{font-size:11px}
  main{padding:9px}
  .panel{padding:12px;border-radius:10px;margin-bottom:9px}
  h3{font-size:16px;margin:4px 0 8px}
- input,select{padding:10px;font-size:13px}
+ input{padding:10px;font-size:13px}
  button{padding:9px 11px;font-size:12px}
  #roomDisplay{font-size:18px;letter-spacing:2px}
  #timer{font-size:14px}
  #messages{gap:8px;padding:7px 0}
  .msg{max-width:88%;padding:9px 11px;border-radius:10px;font-size:13px}
- .msg .sender{font-size:10px}
- .msg .meta{font-size:9px}
+ .msg .sender{font-size:10px}.msg .meta{font-size:9px}
  .msg img,.msg video{max-height:220px}
  footer{padding:8px 9px}
  .composer{gap:5px}
@@ -157,111 +92,84 @@ footer{
  #replyBar{font-size:11px;padding:7px}
  #preview{max-width:130px;max-height:100px}
 }
-
-@media(max-width:360px){
- .logo{font-size:14px}
- .actions button{font-size:9px;padding:7px 4px}
- .msg{max-width:92%}
-}
+@media(max-width:360px){.logo{font-size:14px}.actions button{font-size:9px;padding:7px 4px}.msg{max-width:92%}}
 </style>
 </head>
-
 <body>
 <div class="app">
-
 <header>
  <div class="logo">CHAT <span>BY MMN</span></div>
  <div class="headerRight">
-  <div>
-   <div class="status" id="status">● READY</div>
-   <div class="clock" id="liveClock">--:--:--</div>
-  </div>
+  <div class="status" id="status">● READY</div>
+  <div class="clock" id="liveClock">--:--:--</div>
  </div>
 </header>
 
 <main>
 <section id="welcome">
-
  <div class="panel">
   <h3>Your display name</h3>
   <input id="nameInput" maxlength="24" placeholder="Enter your name">
   <small>This name will be visible to other members.</small>
  </div>
-
  <div class="panel">
   <h3>Create a private room</h3>
   <p><small>A random room password will be generated.</small></p>
   <button style="width:100%" onclick="createRoom()">Create room</button>
  </div>
-
  <div class="panel">
   <h3>Join a room</h3>
   <input id="roomCodeInput" inputmode="numeric" placeholder="Room password (6+ digits)" maxlength="20">
   <button style="width:100%" onclick="joinRoom()">Join room</button>
  </div>
-
  <div id="notice">Private temporary chat</div>
 </section>
 
 <section id="chat" class="hidden">
-
  <div class="panel roomTop">
-  <div>
-   <small>ROOM PASSWORD</small>
-   <div id="roomDisplay"></div>
-  </div>
-
+  <div><small>ROOM PASSWORD</small><div id="roomDisplay"></div></div>
   <div class="roomTools">
-   <div style="text-align:right">
-    <small>SESSION TIME</small>
-    <div id="timer">00:00</div>
-   </div>
+   <div style="text-align:right"><small>SESSION TIME</small><div id="timer">00:00</div></div>
    <button class="secondary" onclick="copyCode()">Copy code</button>
   </div>
  </div>
 
  <div id="callArea" class="hidden">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-   <b>Group call</b>
+   <b id="callTitle">Group call</b>
    <button class="danger" onclick="endGroupCall()">End call</button>
   </div>
   <div id="callStatus">Connecting...</div>
   <div class="videos" id="videoGrid"></div>
  </div>
-
  <div id="messages"></div>
 </section>
 </main>
 
 <footer id="chatFooter" class="hidden">
-
  <div id="replyBar" class="hidden">
   <span id="replyText"></span>
   <button class="secondary" onclick="cancelReply()">Cancel</button>
  </div>
-
  <div id="photoPreview" class="hidden">
   <img id="preview" alt="Photo preview">
   <button class="secondary" onclick="cancelPhoto()">Cancel</button>
   <button onclick="confirmPhoto()">Send photo</button>
  </div>
-
  <div class="composer">
   <input id="messageInput" placeholder="Type a message..." onkeydown="if(event.key==='Enter')sendText()">
   <button class="secondary" id="fileBtn" title="Attach file" onclick="$('fileInput').click()">＋</button>
   <button id="sendBtn" onclick="sendText()">➤</button>
  </div>
-
  <input id="fileInput" type="file" accept="image/*,video/*" hidden onchange="sendFile(this.files[0]);this.value=''">
  <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden onchange="previewPhoto(this.files[0]);this.value=''">
-
  <div class="actions">
   <button class="secondary" onclick="$('cameraInput').click()">Camera photo</button>
   <button class="secondary" onclick="toggleRecording()" id="recordBtn">Voice message</button>
-  <button onclick="startGroupCall()" id="groupCallBtn">Group call</button>
+  <button onclick="startGroupCall(false)" id="voiceCallBtn">Group Voice Call</button>
+  <button onclick="startGroupCall(true)" id="videoCallBtn">Group Video Call</button>
   <button class="danger" onclick="leaveRoom()">Leave room</button>
  </div>
-
  <div id="notice">Messages and media are temporary.</div>
 </footer>
 </div>
@@ -290,270 +198,143 @@ function loadPeer(i=0){
 }
 
 const $=id=>document.getElementById(id);
-
-let peer=null,host=false,roomCode="",hostId="";
-let connections=new Map(),myId="",myName="Member";
-let fileParts={},objectUrls=new Set();
-let replyTo=null,photoFile=null,recorder=null,recordChunks=[];
-let sessionStart=0,timerInterval=null,leaving=false;
-let clientNames={};
-
-let groupId=null;
-let groupActive=false;
-let groupVideo=true;
-let localStream=null;
-let groupParticipants=new Set();
-let meshCalls=new Map();
-let remoteStreams=new Map();
+let peer=null,host=false,roomCode="",hostId="",myId="",myName="Member";
+let connections=new Map(),clientNames={};
+let fileParts={},objectUrls=new Set(),replyTo=null,photoFile=null;
+let recorder=null,recordChunks=[],sessionStart=0,timerInterval=null,leaving=false;
+let groupId=null,groupActive=false,groupVideo=false,localStream=null;
+let groupParticipants=new Set(),meshCalls=new Map(),remoteStreams=new Map();
 let groupEnding=false;
 
 function status(t){$("status").textContent="● "+t}
 function makeId(){return Date.now()+"-"+Math.random().toString(36).slice(2,10)}
 function randomCode(){return String(Math.floor(100000+Math.random()*900000000))}
-function formatTime(){return new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}
-
+function formatTime(){return new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}
 function updateClock(){
- $("liveClock").textContent=new Date().toLocaleTimeString([],{
-  hour:"2-digit",minute:"2-digit",second:"2-digit"
- });
+ $("liveClock").textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"});
 }
-updateClock();
-setInterval(updateClock,1000);
+updateClock();setInterval(updateClock,1000);
 
 function getName(){
  const n=$("nameInput").value.trim();
  if(!n){alert("Please enter your name first.");$("nameInput").focus();return false}
- myName=n.slice(0,24);
- return true;
+ myName=n.slice(0,24);return true;
 }
-
 function showChat(){
- $("welcome").classList.add("hidden");
- $("chat").classList.remove("hidden");
- $("chatFooter").classList.remove("hidden");
- $("roomDisplay").textContent=roomCode;
-
- sessionStart=Date.now();
- if(timerInterval)clearInterval(timerInterval);
-
+ $("welcome").classList.add("hidden");$("chat").classList.remove("hidden");
+ $("chatFooter").classList.remove("hidden");$("roomDisplay").textContent=roomCode;
+ sessionStart=Date.now();if(timerInterval)clearInterval(timerInterval);
  timerInterval=setInterval(()=>{
   const s=Math.floor((Date.now()-sessionStart)/1000);
-  $("timer").textContent=
-   String(Math.floor(s/60)).padStart(2,"0")+":"+
-   String(s%60).padStart(2,"0");
+  $("timer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
  },1000);
 }
 
 function registerConnection(c){
  connections.set(c.peer,c);
-
- c.on("open",()=>{
-  c.send({type:"hello",id:myId,name:myName});
- });
-
+ c.on("open",()=>c.send({type:"hello",id:myId,name:myName}));
  c.on("data",d=>handleData(c,d));
-
  c.on("close",()=>{
-  connections.delete(c.peer);
-  delete clientNames[c.peer];
-
+  connections.delete(c.peer);delete clientNames[c.peer];
   if(host&&groupActive){
    groupParticipants.delete(c.peer);
    broadcastGroupParticipants();
   }
-
-  if(!host&&connections.size===0&&!leaving){
-   status("Connection lost");
-  }
+  if(!host&&connections.size===0&&!leaving)status("Connection lost");
  });
-
  c.on("error",()=>{});
 }
 
 async function createRoom(){
  if(!getName())return;
-
  try{
-  status("Loading connection...");
-  await loadPeer();
-
-  host=true;
+  status("Loading connection...");await loadPeer();host=true;
   let success=false;
-
   for(let i=0;i<8;i++){
    roomCode=randomCode();
-
    try{
     await new Promise((resolve,reject)=>{
      peer=new Peer("mmn-room-"+roomCode);
      peer.on("open",id=>{myId=id;hostId=id;resolve()});
      peer.on("error",reject);
-   });
-    success=true;
-    break;
-   }catch(e){
-    if(peer)peer.destroy();
-    peer=null;
-   }
+    });
+    success=true;break;
+   }catch(e){if(peer)peer.destroy();peer=null}
   }
-
   if(!success)throw Error("Room creation failed");
-
   peer.on("connection",c=>registerConnection(c));
   peer.on("call",receiveMeshCall);
-
-  showChat();
-  status("Room ready");
+  showChat();status("Room ready");
   addMessage("SYSTEM","Room created. Share your password.",false);
-
- }catch(e){
-  host=false;
-  status("Connection error");
-  alert("Could not create room. Check your internet connection.");
- }
+ }catch(e){host=false;status("Connection error");alert("Could not create room. Check your internet connection.")}
 }
 
 async function joinRoom(){
  if(!getName())return;
-
  roomCode=$("roomCodeInput").value.trim();
-
- if(!/^\d{6,}$/.test(roomCode)){
-  alert("Password must contain at least 6 digits.");
-  return;
- }
-
+ if(!/^\d{6,}$/.test(roomCode)){alert("Password must contain at least 6 digits.");return}
  try{
-  status("Connecting...");
-  await loadPeer();
-
-  peer=new Peer();
-
+  status("Connecting...");await loadPeer();peer=new Peer();
   peer.on("open",id=>{
-   myId=id;
-   hostId="mmn-room-"+roomCode;
-
-   const c=peer.connect(hostId,{reliable:true});
-   registerConnection(c);
-
+   myId=id;hostId="mmn-room-"+roomCode;
+   const c=peer.connect(hostId,{reliable:true});registerConnection(c);
    c.on("open",()=>{
-    showChat();
-    status("Connected");
-    addMessage("SYSTEM","You joined the room.",false);
+    showChat();status("Connected");addMessage("SYSTEM","You joined the room.",false);
    });
   });
-
   peer.on("call",receiveMeshCall);
-
-  peer.on("error",e=>{
-   status("Connection error");
-   alert("Connection failed: "+e.type);
-  });
-
- }catch(e){
-  status("Library error");
-  alert("PeerJS could not load.");
- }
+  peer.on("error",e=>{status("Connection error");alert("Connection failed: "+e.type)});
+ }catch(e){status("Library error");alert("PeerJS could not load.")}
 }
 
-/* CHAT SIGNALING */
-
+/* Data signaling */
 function handleData(c,d){
  if(!d||!d.type)return;
-
- if(d.type==="hello"){
-  if(host){
-   clientNames[c.peer]=d.name||"Member";
-   c.send({type:"welcome",hostId:myId});
-  }
+ if(d.type==="hello"&&host){
+  clientNames[c.peer]=d.name||"Member";
+  c.send({type:"welcome",hostId:myId});
  }
-
- if(d.type==="welcome"&&!host){
-  hostId=d.hostId;
- }
-
+ if(d.type==="welcome"&&!host)hostId=d.hostId;
  if(d.type==="text"){
   addMessage(d.sender||"Member",d.text,false,d.id,d.reply);
-  if(host)broadcast(d,c);
-  sendAck(d.id);
+  if(host)broadcast(d,c);sendAck(d.id);
  }
-
- if(d.type==="file"){
-  receiveFile(d,false);
-  if(host)broadcast(d,c);
- }
-
+ if(d.type==="file"){receiveFile(d,false);if(host)broadcast(d,c)}
  if(d.type==="ack"){
   const el=document.querySelector('[data-message-id="'+CSS.escape(d.id)+'"] .meta');
   if(el)el.textContent="Delivered";
  }
-
  if(d.type==="read"){
   const el=document.querySelector('[data-message-id="'+CSS.escape(d.id)+'"] .meta');
   if(el)el.textContent="Read";
  }
 
- /* GROUP CALL SIGNALING */
-
- if(d.type==="group-invite"&&!host){
-  receiveGroupInvite(d);
+ if(d.type==="group-invite"&&!host)receiveGroupInvite(d);
+ if(d.type==="group-accept"&&host&&groupActive&&d.groupId===groupId){
+  groupParticipants.add(c.peer);broadcastGroupParticipants();
  }
-
- if(d.type==="group-accept"&&host){
-  if(groupActive&&d.groupId===groupId){
-   groupParticipants.add(c.peer);
-   broadcastGroupParticipants();
-  }
+ if(d.type==="group-decline"&&host&&groupActive&&d.groupId===groupId){
+  c.send({type:"group-declined"});
  }
-
- if(d.type==="group-decline"&&host){
-  if(groupActive&&d.groupId===groupId){
-   c.send({type:"group-declined"});
-  }
+ if(d.type==="group-participants"&&!host&&groupActive&&d.groupId===groupId){
+  groupParticipants=new Set(d.participants||[]);
+  syncMeshCalls();updateCallStatus();
  }
-
- if(d.type==="group-participants"&&!host){
-  if(groupActive&&d.groupId===groupId){
-   groupParticipants=new Set(d.participants||[]);
-   syncMeshCalls();
-   updateCallStatus();
-  }
+ if(d.type==="group-end"&&groupActive&&d.groupId===groupId){
+  finishGroupCall(false);
  }
-
- if(d.type==="group-end"){
-  if(groupActive&&d.groupId===groupId){
-   finishGroupCall(false);
-  }
- }
-
- if(d.type==="group-declined"&&!host){
-  status("Group call invitation declined");
- }
+ if(d.type==="group-declined"&&!host)status("Group call invitation declined");
 }
 
 function broadcast(data,except){
- connections.forEach(c=>{
-  if(c!==except&&c.open){
-   try{c.send(data)}catch(e){}
-  }
- });
+ connections.forEach(c=>{if(c!==except&&c.open){try{c.send(data)}catch(e){}}});
 }
-
 function sendToHost(data){
  const c=connections.get(hostId)||Array.from(connections.values()).find(x=>x.open);
  if(c&&c.open)c.send(data);
 }
-
-function sendAck(id){
- if(!id)return;
- if(host)broadcast({type:"ack",id});
- else sendToHost({type:"ack",id});
-}
-
-function sendRead(id){
- if(host)broadcast({type:"read",id});
- else sendToHost({type:"read",id});
-}
+function sendAck(id){if(!id)return;if(host)broadcast({type:"ack",id});else sendToHost({type:"ack",id})}
+function sendRead(id){if(host)broadcast({type:"read",id});else sendToHost({type:"read",id})}
 
 function sendPacket(d){
  if(host){
@@ -562,668 +343,270 @@ function sendPacket(d){
   broadcast(d);
  }else{
   const c=connections.get(hostId)||Array.from(connections.values()).find(x=>x.open);
-
-  if(!c||!c.open){
-   alert("Not connected");
-   return;
-  }
-
+  if(!c||!c.open){alert("Not connected");return}
   c.send(d);
-
   if(d.type==="text")addMessage(myName,d.text,true,d.id,d.reply);
   if(d.type==="file")receiveFile(d,true);
  }
 }
-
 function sendText(){
- const text=$("messageInput").value.trim();
- if(!text)return;
-
- const d={
-  type:"text",
-  id:makeId(),
-  text,
-  sender:myName,
-  reply:replyTo
- };
-
- sendPacket(d);
- $("messageInput").value="";
- cancelReply();
+ const text=$("messageInput").value.trim();if(!text)return;
+ sendPacket({type:"text",id:makeId(),text,sender:myName,reply:replyTo});
+ $("messageInput").value="";cancelReply();
 }
-
 function addMessage(sender,text,mine=false,id=null,reply=null){
- const div=document.createElement("div");
- div.className="msg"+(mine?" mine":"");
+ const div=document.createElement("div");div.className="msg"+(mine?" mine":"");
  if(id)div.dataset.messageId=id;
-
- const n=document.createElement("div");
- n.className="sender";
- n.textContent=sender;
- div.append(n);
-
- if(reply){
-  const r=document.createElement("div");
-  r.className="reply";
-  r.textContent="Reply: "+reply.text;
-  div.append(r);
- }
-
- const b=document.createElement("div");
- b.className="body";
- b.textContent=text;
- div.append(b);
-
- const meta=document.createElement("div");
- meta.className="meta";
- meta.textContent=mine?"Sent · "+formatTime():formatTime();
- div.append(meta);
-
+ const n=document.createElement("div");n.className="sender";n.textContent=sender;div.append(n);
+ if(reply){const r=document.createElement("div");r.className="reply";r.textContent="Reply: "+reply.text;div.append(r)}
+ const b=document.createElement("div");b.className="body";b.textContent=text;div.append(b);
+ const meta=document.createElement("div");meta.className="meta";meta.textContent=mine?"Sent · "+formatTime():formatTime();div.append(meta);
  div.onclick=e=>{
   if(e.target.closest("img,video,audio,a"))return;
-
   replyTo={text:String(text).slice(0,120),id:id};
   $("replyText").textContent="Replying to: "+replyTo.text;
-  $("replyBar").classList.remove("hidden");
-  $("messageInput").focus();
+  $("replyBar").classList.remove("hidden");$("messageInput").focus();
  };
-
- $("messages").append(div);
- div.scrollIntoView({block:"end"});
-
+ $("messages").append(div);div.scrollIntoView({block:"end"});
  if(!mine&&id)sendRead(id);
 }
+function cancelReply(){replyTo=null;$("replyBar").classList.add("hidden")}
 
-function cancelReply(){
- replyTo=null;
- $("replyBar").classList.add("hidden");
-}
-
-/* FILE TRANSFER */
-
+/* Files */
 async function sendFile(file){
- if(!file)return;
-
- if(file.size>25*1024*1024){
-  alert("Maximum file size is 25 MB.");
-  return;
- }
-
+ if(!file)return;if(file.size>25*1024*1024){alert("Maximum file size is 25 MB.");return}
  await transmitFile(file);
 }
-
 async function transmitFile(file){
- const id=makeId();
- const bytes=new Uint8Array(await file.arrayBuffer());
- const chunkSize=12000;
+ const id=makeId(),bytes=new Uint8Array(await file.arrayBuffer()),chunkSize=12000;
  const total=Math.ceil(bytes.length/chunkSize);
-
  for(let i=0;i<total;i++){
   const part=bytes.subarray(i*chunkSize,Math.min((i+1)*chunkSize,bytes.length));
-  let binary="";
-
-  for(let j=0;j<part.length;j++)binary+=String.fromCharCode(part[j]);
-
-  sendPacket({
-   type:"file",
-   id,
-   index:i,
-   total,
-   name:file.name,
-   mime:file.type,
-   content:btoa(binary)
-  });
+  let binary="";for(let j=0;j<part.length;j++)binary+=String.fromCharCode(part[j]);
+  sendPacket({type:"file",id,index:i,total,name:file.name,mime:file.type,content:btoa(binary)});
  }
 }
-
 function receiveFile(d,mine=false){
- if(!fileParts[d.id]){
-  fileParts[d.id]={
-   chunks:new Array(d.total),
-   received:0,
-   name:d.name,
-   mime:d.mime,
-   total:d.total,
-   mine
-  };
- }
-
+ if(!fileParts[d.id])fileParts[d.id]={chunks:new Array(d.total),received:0,name:d.name,mime:d.mime,total:d.total,mine};
  const f=fileParts[d.id];
-
- if(!f.chunks[d.index]){
-  f.chunks[d.index]=d.content;
-  f.received++;
- }
-
+ if(!f.chunks[d.index]){f.chunks[d.index]=d.content;f.received++}
  if(f.received!==f.total)return;
-
- const raw=atob(f.chunks.join(""));
- const bytes=new Uint8Array(raw.length);
-
+ const raw=atob(f.chunks.join("")),bytes=new Uint8Array(raw.length);
  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-
- const blob=new Blob([bytes],{type:f.mime});
- const url=URL.createObjectURL(blob);
- objectUrls.add(url);
-
- const div=document.createElement("div");
- div.className="msg"+(mine?" mine":"");
-
- const label=document.createElement("div");
- label.className="sender";
- label.textContent=mine?myName:"RECEIVED FILE";
-
- const name=document.createElement("div");
- name.textContent=f.name;
-
- div.append(label,name);
-
+ const blob=new Blob([bytes],{type:f.mime}),url=URL.createObjectURL(blob);objectUrls.add(url);
+ const div=document.createElement("div");div.className="msg"+(mine?" mine":"");
+ const label=document.createElement("div");label.className="sender";label.textContent=mine?myName:"RECEIVED FILE";
+ const name=document.createElement("div");name.textContent=f.name;div.append(label,name);
  if(f.mime.startsWith("image/")){
-  const im=document.createElement("img");
-  im.src=url;
-  im.onclick=()=>openViewer(url,"image");
-  div.append(im);
+  const im=document.createElement("img");im.src=url;im.onclick=()=>openViewer(url,"image");div.append(im);
  }else if(f.mime.startsWith("video/")){
-  const v=document.createElement("video");
-  v.src=url;
-  v.controls=true;
-  v.onclick=()=>openViewer(url,"video");
-  div.append(v);
+  const v=document.createElement("video");v.src=url;v.controls=true;v.onclick=()=>openViewer(url,"video");div.append(v);
  }else if(f.mime.startsWith("audio/")){
-  const a=document.createElement("audio");
-  a.src=url;
-  a.controls=true;
-  div.append(a);
+  const a=document.createElement("audio");a.src=url;a.controls=true;div.append(a);
  }else{
-  const a=document.createElement("a");
-  a.href=url;
-  a.download=f.name;
-  a.textContent="Download file";
-  div.append(a);
+  const a=document.createElement("a");a.href=url;a.download=f.name;a.textContent="Download file";div.append(a);
  }
-
- const meta=document.createElement("div");
- meta.className="meta";
- meta.textContent=formatTime();
- div.append(meta);
-
- $("messages").append(div);
- div.scrollIntoView();
-
- delete fileParts[d.id];
+ const meta=document.createElement("div");meta.className="meta";meta.textContent=formatTime();div.append(meta);
+ $("messages").append(div);div.scrollIntoView();delete fileParts[d.id];
 }
 
-/* CAMERA PHOTO */
-
+/* Camera */
 function previewPhoto(file){
- if(!file)return;
-
- if(file.size>15*1024*1024){
-  alert("Photo is too large.");
-  return;
- }
-
- photoFile=file;
- const url=URL.createObjectURL(file);
- objectUrls.add(url);
-
- $("preview").src=url;
- $("photoPreview").classList.remove("hidden");
+ if(!file)return;if(file.size>15*1024*1024){alert("Photo is too large.");return}
+ photoFile=file;const url=URL.createObjectURL(file);objectUrls.add(url);
+ $("preview").src=url;$("photoPreview").classList.remove("hidden");
 }
-
-function cancelPhoto(){
- $("photoPreview").classList.add("hidden");
- photoFile=null;
- $("preview").src="";
-}
-
-async function confirmPhoto(){
- if(!photoFile)return;
- const f=photoFile;
- cancelPhoto();
- await transmitFile(f);
-}
-
-/* MEDIA VIEWER */
-
+function cancelPhoto(){$("photoPreview").classList.add("hidden");photoFile=null;$("preview").src=""}
+async function confirmPhoto(){if(!photoFile)return;const f=photoFile;cancelPhoto();await transmitFile(f)}
 function openViewer(url,type){
- const v=$("viewerContent");
- v.innerHTML="";
-
- const el=document.createElement(type==="video"?"video":"img");
- el.src=url;
-
- if(type==="video")el.controls=true;
-
- el.onclick=e=>e.stopPropagation();
- v.append(el);
- $("mediaViewer").classList.remove("hidden");
+ const v=$("viewerContent");v.innerHTML="";
+ const el=document.createElement(type==="video"?"video":"img");el.src=url;
+ if(type==="video")el.controls=true;el.onclick=e=>e.stopPropagation();
+ v.append(el);$("mediaViewer").classList.remove("hidden");
 }
+function closeViewer(){$("mediaViewer").classList.add("hidden");$("viewerContent").innerHTML=""}
 
-function closeViewer(){
- $("mediaViewer").classList.add("hidden");
- $("viewerContent").innerHTML="";
-}
-
-/* VOICE MESSAGES */
-
+/* Voice messages */
 async function toggleRecording(){
- if(recorder&&recorder.state==="recording"){
-  recorder.stop();
-  return;
- }
-
- if(!navigator.mediaDevices?.getUserMedia){
-  alert("Microphone requires HTTPS.");
-  return;
- }
-
+ if(recorder&&recorder.state==="recording"){recorder.stop();return}
+ if(!navigator.mediaDevices?.getUserMedia){alert("Microphone requires HTTPS.");return}
  try{
-  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  recordChunks=[];
-
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});recordChunks=[];
   recorder=new MediaRecorder(stream);
-
-  recorder.ondataavailable=e=>{
-   if(e.data.size)recordChunks.push(e.data);
-  };
-
+  recorder.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data)};
   recorder.onstop=async()=>{
    stream.getTracks().forEach(t=>t.stop());
-
-   const blob=new Blob(recordChunks,{
-    type:recorder.mimeType||"audio/webm"
-   });
-
+   const blob=new Blob(recordChunks,{type:recorder.mimeType||"audio/webm"});
    const ext=blob.type.includes("mp4")?"mp4":"webm";
-
-   await transmitFile(new File(
-    [blob],
-    "voice-message."+ext,
-    {type:blob.type}
-   ));
-
+   await transmitFile(new File([blob],"voice-message."+ext,{type:blob.type}));
    $("recordBtn").textContent="Voice message";
   };
-
-  recorder.start();
-  $("recordBtn").textContent="Stop recording";
-
- }catch(e){
-  alert("Microphone access failed: "+e.message);
- }
+  recorder.start();$("recordBtn").textContent="Stop recording";
+ }catch(e){alert("Microphone access failed: "+e.message)}
 }
 
-/* GROUP VIDEO CALL */
-
-async function getGroupMedia(){
- if(!navigator.mediaDevices?.getUserMedia){
-  throw Error("Camera and microphone require HTTPS.");
- }
-
- return navigator.mediaDevices.getUserMedia({
-  audio:true,
-  video:{facingMode:"user"}
- });
-}
-
-async function startGroupCall(){
- if(!peer){
-  alert("Join or create a room first.");
-  return;
- }
-
- if(groupActive){
-  alert("You are already in a group call.");
-  return;
- }
-
+/* Group calls: audio-only or video */
+async function startGroupCall(video){
+ if(!peer){alert("Join or create a room first.");return}
+ if(groupActive){alert("You are already in a group call.");return}
  try{
-  $("groupCallBtn").disabled=true;
+  $("voiceCallBtn").disabled=true;$("videoCallBtn").disabled=true;
   status("Starting group call...");
-
-  localStream=await getGroupMedia();
-
-  groupId=makeId();
-  groupActive=true;
-  groupVideo=true;
-  groupEnding=false;
+  localStream=await navigator.mediaDevices.getUserMedia({
+   audio:true,video:video?{facingMode:"user"}:false
+  });
+  groupId=makeId();groupActive=true;groupVideo=video;groupEnding=false;
   groupParticipants=new Set([myId]);
-
-  showCallArea();
-  addLocalTile();
-
+  showCallArea();$("callTitle").textContent=video?"Group video call":"Group voice call";
+  addLocalTile(video);
   if(host){
-   broadcast({
-    type:"group-invite",
-    groupId,
-    video:true,
-    from:myName
-   });
+   broadcast({type:"group-invite",groupId,video,from:myName});
    updateCallStatus();
   }else{
-   sendToHost({
-    type:"group-call-request",
-    groupId,
-    video:true
-   });
+   sendToHost({type:"group-call-request",groupId,video});
   }
-
   if(host)syncMeshCalls();
-
  }catch(e){
-  alert("Could not start group call: "+e.message);
-  finishGroupCall(false);
+  alert("Could not start call: "+e.message);finishGroupCall(false);
  }finally{
-  $("groupCallBtn").disabled=false;
+  $("voiceCallBtn").disabled=false;$("videoCallBtn").disabled=false;
  }
 }
 
 async function receiveGroupInvite(d){
- if(groupActive){
-  sendToHost({type:"group-decline",groupId:d.groupId});
-  return;
- }
-
- const accepted=confirm(
-  (d.from||"Someone")+" started a group video call. Join?"
- );
-
- if(!accepted){
-  sendToHost({type:"group-decline",groupId:d.groupId});
-  return;
- }
-
+ if(groupActive){sendToHost({type:"group-decline",groupId:d.groupId});return}
+ const video=!!d.video;
+ const accepted=confirm((video?"Video":"Voice")+" group call from "+(d.from||"Someone")+". Join?");
+ if(!accepted){sendToHost({type:"group-decline",groupId:d.groupId});return}
  try{
   status("Joining group call...");
-  localStream=await getGroupMedia();
-
-  groupId=d.groupId;
-  groupActive=true;
-  groupVideo=true;
-  groupEnding=false;
-  groupParticipants=new Set([myId]);
-
-  showCallArea();
-  addLocalTile();
-
-  sendToHost({
-   type:"group-accept",
-   groupId
+  localStream=await navigator.mediaDevices.getUserMedia({
+   audio:true,video:video?{facingMode:"user"}:false
   });
-
+  groupId=d.groupId;groupActive=true;groupVideo=video;groupEnding=false;
+  groupParticipants=new Set([myId]);
+  showCallArea();$("callTitle").textContent=video?"Group video call":"Group voice call";
+  addLocalTile(video);
+  sendToHost({type:"group-accept",groupId});
   updateCallStatus();
-
  }catch(e){
-  alert("Could not access camera/microphone: "+e.message);
-  sendToHost({type:"group-decline",groupId:d.groupId});
-  finishGroupCall(false);
+  alert("Could not access microphone/camera: "+e.message);
+  sendToHost({type:"group-decline",groupId:d.groupId});finishGroupCall(false);
  }
 }
 
-function showCallArea(){
- $("callArea").classList.remove("hidden");
- $("videoGrid").innerHTML="";
- $("callStatus").textContent="Group call is active";
-}
-
-function addLocalTile(){
- const tile=document.createElement("div");
- tile.className="videoTile";
- tile.id="localTile";
-
- const label=document.createElement("small");
- label.textContent="YOU";
-
- const video=document.createElement("video");
- video.autoplay=true;
- video.muted=true;
- video.playsInline=true;
- video.srcObject=localStream;
-
- tile.append(label,video);
+function showCallArea(){$("callArea").classList.remove("hidden");$("videoGrid").innerHTML=""}
+function addLocalTile(videoEnabled){
+ const tile=document.createElement("div");tile.className="videoTile";tile.id="localTile";
+ const label=document.createElement("small");label.textContent="YOU";
+ if(videoEnabled){
+  const video=document.createElement("video");video.autoplay=true;video.muted=true;
+  video.playsInline=true;video.srcObject=localStream;tile.append(label,video);
+ }else{
+  const audio=document.createElement("div");audio.className="audioOnly";audio.textContent="Voice call active";tile.append(label,audio);
+ }
  $("videoGrid").append(tile);
 }
 
 function broadcastGroupParticipants(){
  if(!host||!groupActive)return;
-
- const participants=Array.from(groupParticipants);
-
- broadcast({
-  type:"group-participants",
-  groupId,
-  participants
- });
-
- syncMeshCalls();
- updateCallStatus();
+ broadcast({type:"group-participants",groupId,participants:Array.from(groupParticipants)});
+ syncMeshCalls();updateCallStatus();
 }
-
 function syncMeshCalls(){
  if(!groupActive||!localStream||!peer)return;
-
- const ids=Array.from(groupParticipants);
-
- ids.forEach(otherId=>{
-  if(otherId===myId)return;
-  if(meshCalls.has(otherId))return;
-
-  /* One connection per pair: the smaller ID initiates. */
+ Array.from(groupParticipants).forEach(otherId=>{
+  if(otherId===myId||meshCalls.has(otherId))return;
+  /* Only the lexicographically smaller peer starts each pair. */
   if(String(myId)<String(otherId)){
-   const c=peer.call(otherId,localStream,{
-    metadata:{
-     groupId,
-     video:true
-    }
-   });
-
-   if(c){
-    meshCalls.set(otherId,c);
-    attachMeshCall(c,otherId);
-   }
+   const c=peer.call(otherId,localStream,{metadata:{groupId,video:groupVideo}});
+   if(c){meshCalls.set(otherId,c);attachMeshCall(c,otherId)}
   }
  });
 }
-
 function receiveMeshCall(c){
- const callerId=c.peer;
- const callGroupId=c.metadata?.groupId;
-
- if(!groupActive||!localStream||callGroupId!==groupId){
-  c.close();
-  return;
- }
-
- if(meshCalls.has(callerId)){
-  c.close();
-  return;
- }
-
- meshCalls.set(callerId,c);
- c.answer(localStream);
- attachMeshCall(c,callerId);
+ const callerId=c.peer,callGroupId=c.metadata?.groupId;
+ if(!groupActive||!localStream||callGroupId!==groupId){c.close();return}
+ if(meshCalls.has(callerId)){c.close();return}
+ meshCalls.set(callerId,c);c.answer(localStream);attachMeshCall(c,callerId);
 }
-
 function attachMeshCall(c,otherId){
  c.on("stream",stream=>{
-  remoteStreams.set(otherId,stream);
-  renderRemoteTile(otherId,stream);
-  updateCallStatus();
+  remoteStreams.set(otherId,stream);renderRemoteTile(otherId,stream);updateCallStatus();
  });
-
  c.on("close",()=>{
-  meshCalls.delete(otherId);
-  remoteStreams.delete(otherId);
-  removeRemoteTile(otherId);
-  updateCallStatus();
+  meshCalls.delete(otherId);remoteStreams.delete(otherId);removeRemoteTile(otherId);updateCallStatus();
  });
-
  c.on("error",()=>{
-  meshCalls.delete(otherId);
-  remoteStreams.delete(otherId);
-  removeRemoteTile(otherId);
-  updateCallStatus();
+  meshCalls.delete(otherId);remoteStreams.delete(otherId);removeRemoteTile(otherId);updateCallStatus();
  });
 }
-
 function renderRemoteTile(id,stream){
  removeRemoteTile(id);
-
- const tile=document.createElement("div");
- tile.className="videoTile";
- tile.id="remote-"+CSS.escape(id);
-
- const label=document.createElement("small");
- label.textContent="PARTICIPANT";
-
- const video=document.createElement("video");
- video.autoplay=true;
- video.playsInline=true;
- video.srcObject=stream;
-
- tile.append(label,video);
- $("videoGrid").append(tile);
+ const tile=document.createElement("div");tile.className="videoTile";tile.id="remote-"+CSS.escape(id);
+ const label=document.createElement("small");label.textContent="PARTICIPANT";
+ const videoTrack=stream.getVideoTracks().find(t=>t.enabled);
+ if(videoTrack){
+  const video=document.createElement("video");video.autoplay=true;video.playsInline=true;
+  video.srcObject=stream;tile.append(label,video);
+ }else{
+  const audioLabel=document.createElement("div");audioLabel.className="audioOnly";
+  audioLabel.textContent="Voice participant";tile.append(label,audioLabel);
+ }
+ const audio=document.createElement("audio");audio.autoplay=true;audio.srcObject=stream;audio.style.display="none";
+ tile.append(audio);$("videoGrid").append(tile);
 }
-
 function removeRemoteTile(id){
- const old=document.getElementById("remote-"+CSS.escape(id));
- if(old)old.remove();
+ const old=document.getElementById("remote-"+CSS.escape(id));if(old)old.remove();
 }
-
 function updateCallStatus(){
  if(!groupActive)return;
-
- const total=groupParticipants.size;
- const connected=remoteStreams.size+1;
-
- $("callStatus").textContent=
-  connected+" connected · "+total+" accepted";
+ $("callStatus").textContent=(remoteStreams.size+1)+" connected · "+groupParticipants.size+" accepted";
 }
-
 function endGroupCall(){
  if(!groupActive)return;
-
- if(host){
-  broadcast({type:"group-end",groupId});
-  finishGroupCall(false);
- }else{
-  sendToHost({type:"group-end",groupId});
-  finishGroupCall(false);
- }
+ if(host)broadcast({type:"group-end",groupId});
+ else sendToHost({type:"group-end",groupId});
+ finishGroupCall(false);
 }
-
-function finishGroupCall(sendNotice=false){
- if(groupEnding)return;
- groupEnding=true;
-
- if(sendNotice&&host&&groupId){
-  broadcast({type:"group-end",groupId});
- }
-
- meshCalls.forEach(c=>{
-  try{c.close()}catch(e){}
- });
- meshCalls.clear();
-
- remoteStreams.clear();
-
- if(localStream){
-  localStream.getTracks().forEach(t=>t.stop());
- }
-
- localStream=null;
- groupActive=false;
- groupId=null;
- groupParticipants.clear();
-
- $("videoGrid").innerHTML="";
- $("callArea").classList.add("hidden");
- $("callStatus").textContent="";
-
+function finishGroupCall(){
+ if(groupEnding)return;groupEnding=true;
+ meshCalls.forEach(c=>{try{c.close()}catch(e){}});
+ meshCalls.clear();remoteStreams.clear();
+ if(localStream)localStream.getTracks().forEach(t=>t.stop());
+ localStream=null;groupActive=false;groupId=null;groupParticipants.clear();
+ $("videoGrid").innerHTML="";$("callArea").classList.add("hidden");$("callStatus").textContent="";
  groupEnding=false;
 }
 
-/* ROOM / CLEANUP */
-
+/* Exit */
 function copyCode(){
- navigator.clipboard.writeText(roomCode)
- .then(()=>alert("Room code copied"))
- .catch(()=>alert(roomCode));
+ navigator.clipboard.writeText(roomCode).then(()=>alert("Room code copied")).catch(()=>alert(roomCode));
 }
-
 function cleanupLocal(){
- finishGroupCall(false);
-
- if(recorder&&recorder.state==="recording"){
-  recorder.stop();
- }
-
- objectUrls.forEach(u=>URL.revokeObjectURL(u));
- objectUrls.clear();
-
- fileParts={};
- connections.clear();
- clientNames={};
-
- $("messages").innerHTML="";
-
- if(timerInterval)clearInterval(timerInterval);
- timerInterval=null;
+ finishGroupCall();
+ if(recorder&&recorder.state==="recording")recorder.stop();
+ objectUrls.forEach(u=>URL.revokeObjectURL(u));objectUrls.clear();
+ fileParts={};connections.clear();clientNames={};$("messages").innerHTML="";
+ if(timerInterval)clearInterval(timerInterval);timerInterval=null;
 }
-
 function leaveRoom(){
- if(leaving)return;
- leaving=true;
-
- if(host&&groupActive){
-  broadcast({type:"group-end",groupId});
- }
-
- finishGroupCall(false);
-
- if(recorder&&recorder.state==="recording"){
-  recorder.stop();
- }
-
- if(peer){
-  try{peer.destroy()}catch(e){}
- }
-
- peer=null;
- cleanupLocal();
-
- $("chat").classList.add("hidden");
- $("chatFooter").classList.add("hidden");
- $("welcome").classList.remove("hidden");
-
- host=false;
- roomCode="";
- hostId="";
- myId="";
- myName="Member";
-
- $("roomCodeInput").value="";
- $("nameInput").value="";
-
- status("READY");
- leaving=false;
+ if(leaving)return;leaving=true;
+ if(host&&groupActive)broadcast({type:"group-end",groupId});
+ finishGroupCall();
+ if(recorder&&recorder.state==="recording")recorder.stop();
+ if(peer){try{peer.destroy()}catch(e){}}
+ peer=null;cleanupLocal();
+ $("chat").classList.add("hidden");$("chatFooter").classList.add("hidden");$("welcome").classList.remove("hidden");
+ host=false;roomCode="";hostId="";myId="";myName="Member";
+ $("roomCodeInput").value="";$("nameInput").value="";
+ status("READY");leaving=false;
 }
-
 window.addEventListener("beforeunload",()=>{
- if(host&&groupActive){
-  broadcast({type:"group-end",groupId});
- }
-
- finishGroupCall(false);
-
- if(recorder&&recorder.state==="recording"){
-  recorder.stop();
- }
-
- cleanupLocal();
-
- if(peer)peer.destroy();
+ if(host&&groupActive)broadcast({type:"group-end",groupId});
+ finishGroupCall();
+ if(recorder&&recorder.state==="recording")recorder.stop();
+ cleanupLocal();if(peer)peer.destroy();
 });
 </script>
 </body>
