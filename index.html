@@ -53,7 +53,7 @@ body.away>*{filter:blur(18px)}
   <input id="pass" type="password" placeholder="رمز مشترک (حداقل ۱۲ حرف)" autocomplete="off">
   <button id="go">وصل شو</button>
 </div>
-<div id="status" dir="rtl">نسخه ۱۱ — همه همان رمز را وارد کنند.</div>
+<div id="status" dir="rtl">نسخه ۱۲ — همه همان رمز را وارد کنند.</div>
 <div id="log"></div>
 <div id="bar">
   <button id="camera">عکس</button><input id="photo" type="file" accept="image/*" capture="environment" hidden>
@@ -85,12 +85,12 @@ const OPTS = {config: {iceTransportPolicy: "relay", iceServers: [
   ]}};
 const blocked = new Set();
 let key, peer, room, since;
- 
+
 const status = t => $("status").textContent = t;
 const myName = () => $("name").value.trim() || "بی‌نام";
 const ready = () => [...peers.values()].filter(x => x.ok);
 const clockText = t => new Date(t).toLocaleTimeString("en-GB");
- 
+
 async function derive(password, salt) {
   const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
   return crypto.subtle.deriveBits({name: "PBKDF2", salt: enc.encode(salt), iterations: 600000, hash: "SHA-256"}, base, 256);
@@ -106,7 +106,7 @@ async function send(x, obj, file) {
   x.c.send(packet);
 }
 const all = (obj, file) => Promise.all(ready().map(x => send(x, obj, file)));
- 
+
 function show(content, mine, name) {
   const p = document.createElement("p"), label = document.createElement("small");
   p.dir = "auto";
@@ -142,7 +142,7 @@ function remote(url) {
   img.src = url;
   return img;
 }
- 
+
 function tick() {
   $("now").textContent = clockText(Date.now());
   $("count").textContent = peer ? ready().length + 1 : 0;
@@ -152,11 +152,11 @@ function tick() {
 }
 setInterval(tick, 1000);
 tick();
- 
+
 function wire(c) {
   if (blocked.has(c.peer) || (peer.id === room && ready().length >= 6)) return c.close();
   if (peers.has(c.peer) && peers.get(c.peer).ok) return c.close();
-  const x = {c, ok: false, name: ""};
+  const x = {c, ok: false, name: "", at: Date.now()};
   peers.set(c.peer, x);
   c.on("open", () => send(x, {hello: true, name: myName(), since}));
   c.on("data", async packet => {
@@ -166,6 +166,7 @@ function wire(c) {
       if (m.hello) {
         if (!x.ok) notice(m.name + " وارد گفتگو شد");
         x.ok = true;
+        peers.set(c.peer, x);
         x.name = m.name;
         since = Math.min(since || Date.now(), m.since || Date.now());
         $("setup").hidden = true;
@@ -180,6 +181,10 @@ function wire(c) {
       else show(m.text, false, x.name);
     } catch { c.close(); }
   });
+  c.on("iceStateChanged", state => {
+    if (state === "checking" && !x.ok) status("در حال اتصال از سرور واسط...");
+    if (state === "failed") status("اتصال از سرور TURN برقرار نشد.");
+  });
   c.on("close", () => {
     if (peers.get(c.peer) !== x) return;
     if (x.ok) notice(x.name + " از گفتگو خارج شد");
@@ -193,7 +198,7 @@ function wire(c) {
 function connect(id) {
   if (id !== peer.id && !peers.get(id)?.ok) wire(peer.connect(id, {reliable: true}));
 }
- 
+
 function open(id) {
   peer = id ? new Peer(id, OPTS) : new Peer(undefined, OPTS);
   peer.on("connection", wire);
@@ -213,21 +218,26 @@ function open(id) {
 setInterval(() => {
   if (!peer || peer.destroyed) return;
   if (peer.disconnected) peer.reconnect();
-  else if (peer.id && peer.id !== room && !ready().length) { peers.delete(room); connect(room); }
+  else if (peer.id && peer.id !== room && !ready().length) {
+    const p = peers.get(room);
+    if (p && Date.now() - p.at < 30000) return;
+    peers.delete(room);
+    connect(room);
+  }
 }, 6000);
- 
+
 $("go").onclick = async () => {
   const password = $("pass").value.trim();
   if (password.length < 12) return status("رمز باید حداقل ۱۲ حرف باشد.");
   $("go").disabled = true;
- 
+
   status("در حال آماده‌سازی...");
   room = Array.from(new Uint8Array(await derive(password, "room-id")).slice(0, 16), b => b.toString(16).padStart(2, "0")).join("");
   key = await crypto.subtle.importKey("raw", await derive(password, "chat:" + room), "AES-GCM", false, ["encrypt", "decrypt"]);
   $("pass").value = "";
   open(room);
 };
- 
+
 async function post(obj, file, view) {
   if (!ready().length) return status("هنوز کسی وصل نیست.");
   show(view, true, myName());
@@ -257,7 +267,7 @@ $("file").onchange = $("photo").onchange = async e => {
   if (f.size > 25 * 1024 * 1024) return status("حداکثر حجم ۲۵ مگابایت است.");
   post({type: f.type}, await f.arrayBuffer(), media(f));
 };
- 
+
 // ---------- تماس ----------
 let stream, dummy, audio, painter, facing = "user";
 function tile(id, s, name, mine) {
@@ -370,7 +380,7 @@ function endCall() {
 }
 $("end").onclick = () => { endCall(); history.back(); };
 $("hang").onclick = e => { e.stopPropagation(); endCall(); };
- 
+
 // ---------- پاک‌سازی ----------
 function wipe() {
   endCall();
@@ -390,4 +400,3 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
 </html>
- 
