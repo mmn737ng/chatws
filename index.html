@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,17 +8,17 @@
 <meta name="theme-color" content="#0f6b5c">
 <style>
 :root{color-scheme:light dark;--bg:#eef3f1;--card:#fff;--text:#14302b;--me:#0f6b5c}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1c19;--card:#182d28;--text:#e4f2ee}}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1c19;--card:#182d28;--text:#e4f2ee}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;height:100dvh;display:flex;flex-direction:column;padding:10px;gap:8px;background:var(--bg);color:var(--text);font-family:Tahoma,sans-serif}
 input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #7a9a92;background:var(--card);color:var(--text);min-width:0}
-button{background:var(--me);color:#fff;border:0;cursor:pointer}
-button:disabled{opacity:.55;cursor:wait}
-#top,#bar{display:flex;gap:6px;align-items:center}
+button{background:var(--me);color:#fff;border:0}
+#top,#bar,#callbar,#tools{display:flex;gap:6px;align-items:center}
 #setup{display:flex;flex-direction:column;gap:8px}
 #info{flex:1;display:flex;gap:6px;font-size:12px;text-align:center}
 #info span{flex:1;background:var(--card);border-radius:10px;padding:5px}
 #info b{display:block;font-size:14px}
+#callbar{background:#1d8a4e;color:#fff;border-radius:12px;padding:8px 12px;justify-content:space-between}
 .red{background:#c62f2f}
 #log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px}
 #log p{margin:0;padding:8px 12px;border-radius:14px;max-width:85%;background:var(--card);align-self:flex-start;overflow-wrap:anywhere}
@@ -26,423 +26,368 @@ button:disabled{opacity:.55;cursor:wait}
 #log small{display:block;opacity:.7}
 #log img,#log video{display:block;max-width:100%;border-radius:8px}
 #msg{flex:1}
+#call{position:fixed;inset:0;background:#08110f;color:#fff;display:flex;flex-direction:column;gap:8px;padding:10px}
+#grid{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;overflow:auto}
+#grid figure{margin:0;position:relative;min-height:150px}
+#grid video{width:100%;height:100%;object-fit:cover;border-radius:12px;background:#000;position:absolute}
+#grid figcaption{position:absolute;bottom:6px;left:8px;font-size:13px}
+#tools button{flex:1;padding:12px 4px;font-size:13px}
 .note{align-self:center;font-size:12px;opacity:.65}
+body.away>*{filter:blur(18px)}
+#mark{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:48px;opacity:.07;transform:rotate(-30deg);pointer-events:none;z-index:9}
+#codebox{display:flex;gap:6px}
+#codeIn{flex:1}
+.note button{margin:0 6px;padding:4px 10px}
 </style>
 </head>
 <body>
 <div id="top">
   <div id="info">
-    <span>ساعت<b id="now"></b></span>
-    <span>مدت گفتگو<b id="dur">00:00:00</b></span>
-    <span>افراد<b id="count">0</b></span>
+    <span>ساعت<b id="now"></b></span><span>مدت گفتگو<b id="dur">00:00:00</b></span><span>افراد<b id="count">0</b></span>
   </div>
-  <button id="leave" class="red">خروج</button>
+  <button id="startCall">تماس</button><button id="leave" class="red">خروج</button>
 </div>
+<div id="callbar" hidden><span>تماس در جریان است؛ برای بازگشت بزنید</span><button id="hang" class="red">قطع</button></div>
 <div id="setup">
   <input id="name" dir="auto" maxlength="12" placeholder="اسم کوتاه شما" autocomplete="off">
   <input id="pass" type="password" placeholder="رمز مشترک (حداقل ۱۲ حرف)" autocomplete="off">
   <button id="go">وصل شو</button>
 </div>
-<div id="status">چت گروهی موقت — حداکثر ۷ نفر؛ همه باید رمز یکسان وارد کنند.</div>
+<div id="status" dir="rtl">نسخه ۱۱ — همه همان رمز را وارد کنند.</div>
 <div id="log"></div>
 <div id="bar">
-  <button id="camera">📷 عکس</button>
-  <input id="photo" type="file" accept="image/*" capture="environment" hidden>
-  <button id="attach">فایل</button>
-  <input id="file" type="file" accept="image/*,video/*" hidden>
+  <button id="camera">عکس</button><input id="photo" type="file" accept="image/*" capture="environment" hidden>
+  <button id="attach">فایل</button><input id="file" type="file" accept="image/*,video/*" hidden>
   <button id="link">لینک</button>
   <input id="msg" dir="auto" placeholder="پیام..." autocomplete="off">
-  <button id="send" aria-label="ارسال">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="display:block"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
-  </button>
+  <button id="send" aria-label="ارسال"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="display:block"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
 </div>
-
-
+<div id="call" hidden>
+  <button id="back">بازگشت به پیام‌ها</button>
+  <div id="grid"></div>
+  <div id="tools">
+    <button id="mic">میکروفن خاموش</button><button id="cam">دوربین خاموش</button>
+    <button id="flip">چرخش دوربین</button><button id="end" class="red">قطع تماس</button>
+  </div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
-"use strict";
-
 const $ = id => document.getElementById(id);
-const enc = new TextEncoder();
-const dec = new TextDecoder();
+const enc = new TextEncoder(), dec = new TextDecoder();
 const peers = new Map();
-
-let key = null;
-let peer = null;
-let room = null;
-let since = 0;
-let leaving = false;
-
-// تنظیمات ICE: STUN عمومی برای کمک به اتصال مستقیم.
-// برای شبکه‌هایی که اتصال مستقیم ندارند، اطلاعات TURN معتبر را در همین آرایه اضافه کن.
-const peerOptions = {
-  debug: 1,
-  config: {
-    iceServers: [
-      { urls: "stun:stun.l.google.com:19302" },
-      { urls: "stun:stun1.l.google.com:19302" }
-      // نمونه تنظیم TURN؛ مقادیر زیر نمونه‌اند و باید با اطلاعات سرور واقعی عوض شوند:
-      // { urls: "turn:YOUR_TURN_SERVER:3478", username: "YOUR_USERNAME", credential: "YOUR_PASSWORD" }
-    ],
-    iceCandidatePoolSize: 10
-  }
-};
-
-const status = message => $("status").textContent = message;
+// سرور TURN؛ با relay فقط از سرور واسط رد می‌شود و IP به طرف مقابل نشان داده نمی‌شود
+const OPTS = {config: {iceTransportPolicy: "relay", iceServers: [
+    {urls: "stun:stun.relay.metered.ca:80"},
+    {urls: "turn:global.relay.metered.ca:80", username: "fb476d561a5336ceeb947e9a", credential: "A1/325hSeP1IfIkV"},
+    {urls: "turn:global.relay.metered.ca:80?transport=tcp", username: "fb476d561a5336ceeb947e9a", credential: "A1/325hSeP1IfIkV"},
+    {urls: "turn:global.relay.metered.ca:443", username: "fb476d561a5336ceeb947e9a", credential: "A1/325hSeP1IfIkV"},
+    {urls: "turns:global.relay.metered.ca:443?transport=tcp", username: "fb476d561a5336ceeb947e9a", credential: "A1/325hSeP1IfIkV"},
+  ]}};
+const blocked = new Set();
+let key, peer, room, since;
+ 
+const status = t => $("status").textContent = t;
 const myName = () => $("name").value.trim() || "بی‌نام";
-const ready = () => [...peers.values()].filter(x => x.ok && x.c.open);
+const ready = () => [...peers.values()].filter(x => x.ok);
 const clockText = t => new Date(t).toLocaleTimeString("en-GB");
-
+ 
 async function derive(password, salt) {
-  const base = await crypto.subtle.importKey(
-    "raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]
-  );
-  return crypto.subtle.deriveBits({
-    name: "PBKDF2",
-    salt: enc.encode(salt),
-    iterations: 600000,
-    hash: "SHA-256"
-  }, base, 256);
+  const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  return crypto.subtle.deriveBits({name: "PBKDF2", salt: enc.encode(salt), iterations: 600000, hash: "SHA-256"}, base, 256);
 }
-
 async function lock(bytes) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  return {
-    iv,
-    data: await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, bytes)
-  };
+  return {iv, data: await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, bytes)};
 }
-const unlock = packet =>
-  crypto.subtle.decrypt({name:"AES-GCM", iv:packet.iv}, key, packet.data);
-
+const unlock = p => crypto.subtle.decrypt({name: "AES-GCM", iv: p.iv}, key, p.data);
 async function send(x, obj, file) {
-  if (!x?.c?.open) return;
-  const packet = {
-    head: await lock(enc.encode(JSON.stringify({...obj, from:peer.id})))
-  };
+  const packet = {head: await lock(enc.encode(JSON.stringify({...obj, from: peer.id})))};
   if (file) packet.body = await lock(file);
-  if (x.c.open) x.c.send(packet);
+  x.c.send(packet);
 }
-const all = (obj, file) => Promise.allSettled(ready().map(x => send(x, obj, file)));
-
+const all = (obj, file) => Promise.all(ready().map(x => send(x, obj, file)));
+ 
 function show(content, mine, name) {
-  const p = document.createElement("p");
-  const label = document.createElement("small");
+  const p = document.createElement("p"), label = document.createElement("small");
   p.dir = "auto";
   label.textContent = name + "  " + clockText(Date.now());
-  if (typeof content === "string") p.append(label, document.createTextNode(content));
-  else p.append(label, content);
+  p.append(label, content);
   if (mine) p.className = "me";
   $("log").append(p);
-  p.scrollIntoView({behavior:"smooth", block:"end"});
+  p.scrollIntoView();
 }
-
-function notice(message) {
+function notice(text) {
   const d = document.createElement("div");
   d.className = "note";
   d.dir = "rtl";
-  d.textContent = message + " (" + clockText(Date.now()) + ")";
+  d.textContent = text + " (" + clockText(Date.now()) + ")";
   $("log").append(d);
-  d.scrollIntoView({behavior:"smooth", block:"end"});
+  d.scrollIntoView();
 }
-
 function media(blob) {
   const el = document.createElement(blob.type.startsWith("video/") ? "video" : "img");
   el.src = URL.createObjectURL(blob);
   el.controls = true;
-  if (el.tagName === "VIDEO") el.playsInline = true;
   return el;
 }
-
 function remote(url) {
-  const a = document.createElement("a");
-  a.href = url;
-  a.target = "_blank";
-  a.rel = "noopener noreferrer";
-  a.textContent = url;
-  a.dir = "auto";
-  return a;
+  const img = document.createElement("img");
+  img.referrerPolicy = "no-referrer";
+  img.onerror = () => {
+    const v = document.createElement("video");
+    v.controls = true;
+    v.src = url;
+    img.replaceWith(v);
+  };
+  img.src = url;
+  return img;
 }
-
+ 
 function tick() {
   $("now").textContent = clockText(Date.now());
-  $("count").textContent = peer?.id ? ready().length + 1 : 0;
+  $("count").textContent = peer ? ready().length + 1 : 0;
   if (!since) return;
-  const seconds = Math.max(0, Math.floor((Date.now() - since) / 1000));
-  $("dur").textContent = [
-    Math.floor(seconds / 3600),
-    Math.floor(seconds / 60) % 60,
-    seconds % 60
-  ].map(v => String(v).padStart(2, "0")).join(":");
+  const n = Math.max(0, Math.floor((Date.now() - since) / 1000));
+  $("dur").textContent = [n / 3600, n / 60 % 60, n % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":");
 }
 setInterval(tick, 1000);
 tick();
-
-function wire(connection) {
-  const existing = peers.get(connection.peer);
-  if (existing?.ok) {
-    connection.close();
-    return;
-  }
-
-  const x = {c:connection, ok:false, name:"", media:null};
-  peers.set(connection.peer, x);
-
-  connection.on("open", async () => {
+ 
+function wire(c) {
+  if (blocked.has(c.peer) || (peer.id === room && ready().length >= 6)) return c.close();
+  if (peers.has(c.peer) && peers.get(c.peer).ok) return c.close();
+  const x = {c, ok: false, name: ""};
+  peers.set(c.peer, x);
+  c.on("open", () => send(x, {hello: true, name: myName(), since}));
+  c.on("data", async packet => {
     try {
-      if (peer?.id === room && peers.size > 6) {
-        await send(x, {full:true});
-        setTimeout(() => connection.close(), 250);
-        return;
-      }
-      await send(x, {
-        hello:true,
-        name:myName(),
-        since,
-      });
-    } catch (error) {
-      console.error("hello send failed", error);
-    }
-  });
-
-  connection.on("data", async packet => {
-    try {
-      if (!packet?.head) return;
-      const message = JSON.parse(dec.decode(await unlock(packet.head)));
-      if (message.from !== connection.peer) return;
-
-      if (message.full) {
-        status("اتاق پر است؛ ظرفیت هر اتاق ۷ نفر است.");
-        connection.close();
-        return;
-      }
-
-      if (message.hello) {
-        if (!x.ok) notice(message.name + " وارد گفتگو شد");
+      const m = JSON.parse(dec.decode(await unlock(packet.head)));
+      if (m.from !== c.peer) return;
+      if (m.hello) {
+        if (!x.ok) notice(m.name + " وارد گفتگو شد");
         x.ok = true;
-        x.name = String(message.name || "بی‌نام").slice(0, 30);
-        since = Math.min(since || Date.now(), message.since || Date.now());
+        x.name = m.name;
+        since = Math.min(since || Date.now(), m.since || Date.now());
         $("setup").hidden = true;
         status("وصل شد.");
-        tick();
-
-        if (peer.id === room) {
-          const ids = ready().map(y => y.c.peer).filter(id => id !== connection.peer);
-          await send(x, {peers:ids});
-        }
-        return;
-      }
-
-      if (!x.ok) return;
-      if (Array.isArray(message.peers)) {
-        message.peers.forEach(connect);
-      } else if (message.bye) {
-        connection.close();
-      } else if (message.url) {
-        show(remote(message.url), false, x.name);
-      } else if (packet.body) {
-        const data = await unlock(packet.body);
-        show(media(new Blob([data], {type:message.type || "application/octet-stream"})), false, x.name);
-      } else if (typeof message.text === "string") {
-        show(message.text, false, x.name);
-      }
-    } catch (error) {
-      console.warn("داده نامعتبر یا رمز متفاوت", error);
-      connection.close();
-    }
+        if (peer.id === room) send(x, {peers: ready().map(y => y.c.peer).filter(id => id !== c.peer)});
+      } else if (!x.ok) return;
+      else if (m.peers) m.peers.forEach(connect);
+      else if (m.call) onCall(x, m.call);
+      else if (m.bye) c.close();
+      else if (m.url) show(remote(m.url), false, x.name);
+      else if (packet.body) show(media(new Blob([await unlock(packet.body)], {type: m.type})), false, x.name);
+      else show(m.text, false, x.name);
+    } catch { c.close(); }
   });
-
-  connection.on("close", () => {
-    if (peers.get(connection.peer) !== x) return;
+  c.on("close", () => {
+    if (peers.get(c.peer) !== x) return;
     if (x.ok) notice(x.name + " از گفتگو خارج شد");
     x.media?.close();
-    removeTile(connection.peer);
-    peers.delete(connection.peer);
-    tick();
+    removeTile(c.peer);
+    peers.delete(c.peer);
     if (!ready().length) status("منتظر دیگران...");
-  });
-
-  connection.on("error", error => console.warn("Data connection:", error));
-}
-
-function connect(id) {
-  if (!peer || !peer.id || !id || id === peer.id) return;
-  const current = peers.get(id);
-  if (current && (current.ok || current.c.open || current.c.opening)) return;
-  try {
-    wire(peer.connect(id, {reliable:true}));
-  } catch (error) {
-    console.warn("اتصال به همتا ناموفق بود", error);
-  }
-}
-
-function openPeer(id) {
-  const nextPeer = id ? new Peer(id, peerOptions) : new Peer(peerOptions);
-  peer = nextPeer;
-
-  nextPeer.on("connection", wire);
-
-  nextPeer.on("open", () => {
-    if (nextPeer !== peer) return;
-    if (id) {
-      status("اتصال برقرار شد؛ منتظر افراد دیگر...");
-    } else {
-      connect(room);
-    }
     tick();
   });
-
-  nextPeer.on("error", error => {
-    if (nextPeer !== peer) return;
-    console.error("PeerJS:", error);
-
-    if (error.type === "unavailable-id" && id) {
-      nextPeer.destroy();
-      if (peer === nextPeer) peer = null;
-      openPeer(null);
-      return;
-    }
-    if (error.type === "peer-unavailable") {
-      peers.delete(room);
-      status("فعلاً کسی در گفتگو در دسترس نیست؛ دوباره تلاش می‌شود.");
-      return;
-    }
-    status("مشکل اتصال (" + error.type + ")؛ اتصال اینترنت و سرور را بررسی کنید.");
+}
+function connect(id) {
+  if (id !== peer.id && !peers.get(id)?.ok) wire(peer.connect(id, {reliable: true}));
+}
+ 
+function open(id) {
+  peer = id ? new Peer(id, OPTS) : new Peer(undefined, OPTS);
+  peer.on("connection", wire);
+  peer.on("call", call => {
+    const x = peers.get(call.peer);
+    if (!x?.ok || !stream) return call.close();
+    call.answer(stream);
+    attachCall(x, call);
   });
-
-  nextPeer.on("disconnected", () => {
-    if (nextPeer === peer) status("ارتباط با سرور هماهنگی قطع شد؛ تلاش برای اتصال مجدد...");
+  peer.on("open", () => id ? status("منتظر دیگران...") : connect(room));
+  peer.on("error", e => {
+    if (e.type === "unavailable-id") return open();
+    if (e.type === "peer-unavailable") { peers.delete(room); return status("فعلاً کسی در گفتگو در دسترس نیست."); }
+    status("مشکل اتصال (" + e.type + ")؛ اگر ادامه داشت خارج شوید و دوباره وارد شوید.");
   });
 }
-
 setInterval(() => {
   if (!peer || peer.destroyed) return;
-  if (peer.disconnected) {
-    try { peer.reconnect(); } catch (error) { console.warn(error); }
-  } else if (peer.id && peer.id !== room && ready().length === 0) {
-    connect(room);
-  }
-}, 8000);
-
+  if (peer.disconnected) peer.reconnect();
+  else if (peer.id && peer.id !== room && !ready().length) { peers.delete(room); connect(room); }
+}, 6000);
+ 
 $("go").onclick = async () => {
   const password = $("pass").value.trim();
-  if (password.length < 12) {
-    status("رمز باید حداقل ۱۲ حرف باشد.");
-    return;
-  }
+  if (password.length < 12) return status("رمز باید حداقل ۱۲ حرف باشد.");
   $("go").disabled = true;
+ 
   status("در حال آماده‌سازی...");
-  try {
-    room = [...new Uint8Array(await derive(password, "room-id")).slice(0,16)]
-      .map(b => b.toString(16).padStart(2,"0")).join("");
-    const rawKey = await derive(password, "chat:" + room);
-    key = await crypto.subtle.importKey(
-      "raw", rawKey, "AES-GCM", false, ["encrypt","decrypt"]
-    );
-    since = Date.now();
-    $("pass").value = "";
-    openPeer(room);
-  } catch (error) {
-    console.error(error);
-    status("آماده‌سازی ناموفق بود. صفحه باید روی HTTPS یا localhost اجرا شود.");
-    $("go").disabled = false;
-  }
+  room = Array.from(new Uint8Array(await derive(password, "room-id")).slice(0, 16), b => b.toString(16).padStart(2, "0")).join("");
+  key = await crypto.subtle.importKey("raw", await derive(password, "chat:" + room), "AES-GCM", false, ["encrypt", "decrypt"]);
+  $("pass").value = "";
+  open(room);
 };
-
-async function post(message, file, view) {
-  if (!ready().length) {
-    status("هنوز کسی وصل نیست.");
-    return;
-  }
+ 
+async function post(obj, file, view) {
+  if (!ready().length) return status("هنوز کسی وصل نیست.");
   show(view, true, myName());
-  await all(message, file);
+  await all(obj, file);
 }
-
 function sendText() {
   const text = $("msg").value.trim();
-  if (!text) return;
-  if (!ready().length) {
-    status("هنوز کسی وصل نیست.");
-    return;
-  }
+  if (!text || !ready().length) return;
   $("msg").value = "";
   post({text}, null, text);
 }
 $("send").onclick = sendText;
-$("msg").onkeydown = event => {
-  if (event.key === "Enter") sendText();
-};
-
+$("msg").onkeydown = e => { if (e.key === "Enter") sendText(); };
 $("link").onclick = () => {
   const url = $("msg").value.trim();
-  let parsed;
-  try { parsed = new URL(url); } catch { return status("لینک معتبر وارد کنید."); }
-  if (parsed.protocol !== "https:") return status("فقط لینک https قابل ارسال است.");
+  if (!url.startsWith("https://")) return status("لینک https را در کادر پیام بگذارید و «لینک» را بزنید.");
   if (!ready().length) return status("هنوز کسی وصل نیست.");
   $("msg").value = "";
-  post({url:parsed.href}, null, remote(parsed.href));
+  post({url}, null, remote(url));
 };
-
 $("attach").onclick = () => $("file").click();
-$("file").onchange = () => sendPickedFile($("file"));
-
-async function sendPickedFile(input) {
-  const file = input.files[0];
-  input.value = "";
-  if (!file) return;
-  if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
-    status("فقط تصویر و ویدئو قابل ارسال است.");
-    return;
+$("camera").onclick = () => $("photo").click();
+$("file").onchange = $("photo").onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  if (f.size > 25 * 1024 * 1024) return status("حداکثر حجم ۲۵ مگابایت است.");
+  post({type: f.type}, await f.arrayBuffer(), media(f));
+};
+ 
+// ---------- تماس ----------
+let stream, dummy, audio, painter, facing = "user";
+function tile(id, s, name, mine) {
+  removeTile(id);
+  const f = document.createElement("figure"), v = document.createElement("video"), t = document.createElement("figcaption");
+  f.dataset.id = id;
+  v.autoplay = v.playsInline = true;
+  v.muted = !!mine;
+  v.srcObject = s;
+  t.textContent = name;
+  f.append(v, t);
+  $("grid").append(f);
+}
+function removeTile(id) { $("grid").querySelector('[data-id="' + id + '"]')?.remove(); }
+// تا وقتی دوربین و میکروفن خاموش‌اند، تصویر سیاه و صدای ساکت فرستاده می‌شود
+function makeDummy() {
+  audio = new AudioContext();
+  const canvas = document.createElement("canvas");
+  canvas.width = 320; canvas.height = 240;
+  const g = canvas.getContext("2d");
+  const paint = () => g.fillRect(0, 0, 320, 240);
+  paint();
+  painter = setInterval(paint, 500);
+  return {audio: audio.createMediaStreamDestination().stream.getAudioTracks()[0],
+          video: canvas.captureStream(2).getVideoTracks()[0]};
+}
+function attachCall(x, call) {
+  x.media = call;
+  call.on("stream", s => { if (x.media === call) tile(x.c.peer, s, x.name); });
+  call.on("close", () => { if (x.media === call) { x.media = null; removeTile(x.c.peer); } });
+}
+function onCall(x, type) {
+  if (type === "end") { x.media?.close(); x.media = null; return removeTile(x.c.peer); }
+  if (!stream) return notice(x.name + " تماس را شروع کرد؛ دکمه‌ی تماس را بزنید");
+  if (type === "join") send(x, {call: "here"});
+  if (peer.id < x.c.peer) setTimeout(() => {
+    if (stream && !x.media) attachCall(x, peer.call(x.c.peer, stream));
+  }, 1000);
+}
+function openCall() {
+  $("call").hidden = false;
+  $("callbar").hidden = true;
+  history.pushState({call: true}, "");
+}
+function minimize() {
+  $("call").hidden = true;
+  $("callbar").hidden = !stream;
+}
+$("startCall").onclick = () => {
+  if (!stream) {
+    if (!ready().length) return status("اول باید کسی وصل شود، بعد تماس بگیرید.");
+    dummy = makeDummy();
+    stream = new MediaStream([dummy.audio, dummy.video]);
+    tile("me", stream, "شما", true);
+    all({call: "join"});
   }
-  if (file.size > 25 * 1024 * 1024) {
-    status("حداکثر حجم فایل ۲۵ مگابایت است.");
-    return;
-  }
-  if (!ready().length) return status("هنوز کسی وصل نیست.");
-  try {
-    await post({type:file.type}, await file.arrayBuffer(), media(file));
-    status("ارسال شد.");
-  } catch (error) {
-    console.error(error);
-    status("ارسال فایل ناموفق بود.");
+  openCall();
+};
+$("callbar").onclick = openCall;
+$("back").onclick = () => history.back();
+window.onpopstate = minimize;
+async function swap(kind, track) {
+  const old = stream.getTracks().find(t => t.kind === kind);
+  stream.removeTrack(old);
+  stream.addTrack(track);
+  if (old !== dummy[kind]) old.stop();
+  for (const x of peers.values()) {
+    const sender = x.media?.peerConnection?.getSenders().find(s => s.track?.kind === kind);
+    if (sender) await sender.replaceTrack(track);
   }
 }
-
-$("camera").onclick = () => $("photo").click();
-$("photo").onchange = () => sendPickedFile($("photo"));
-
-
+const isOn = kind => stream && !stream.getTracks().includes(dummy[kind]);
+function labels() {
+  $("mic").textContent = isOn("audio") ? "میکروفن روشن" : "میکروفن خاموش";
+  $("cam").textContent = isOn("video") ? "دوربین روشن" : "دوربین خاموش";
+}
+async function enable(kind) {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia(kind === "audio" ? {audio: true} : {video: {facingMode: facing}});
+    const track = s.getTracks()[0];
+    if (!stream) return track.stop();
+    await swap(kind, track);
+  } catch { alert("اجازه‌ی دوربین یا میکروفن داده نشد."); }
+}
+async function toggle(kind) {
+  if (isOn(kind)) await swap(kind, dummy[kind]); else await enable(kind);
+  labels();
+}
+$("mic").onclick = () => toggle("audio");
+$("cam").onclick = () => toggle("video");
+$("flip").onclick = async () => {
+  facing = facing === "user" ? "environment" : "user";
+  if (!isOn("video")) return;
+  await swap("video", dummy.video);
+  await enable("video");
+  labels();
+};
+function endCall() {
+  if (!stream) return;
+  all({call: "end"});
+  for (const x of peers.values()) { x.media?.close(); x.media = null; }
+  stream.getTracks().forEach(t => t.stop());
+  dummy.audio.stop(); dummy.video.stop();
+  clearInterval(painter);
+  audio.close();
+  stream = null;
+  $("grid").replaceChildren();
+  labels();
+  minimize();
+}
+$("end").onclick = () => { endCall(); history.back(); };
+$("hang").onclick = e => { e.stopPropagation(); endCall(); };
+ 
+// ---------- پاک‌سازی ----------
 function wipe() {
-  if (peer && !peer.destroyed) peer.destroy();
-  peer = null;
+  endCall();
+  if (peer) peer.destroy();
   peers.clear();
   key = null;
   $("log").replaceChildren();
-  $("msg").value = "";
+  $("msg").value = $("name").value = $("pass").value = "";
 }
-
 $("leave").onclick = async () => {
-  if (leaving) return;
-  leaving = true;
-  $("leave").disabled = true;
-  try { await all({bye:true}); } catch {}
-  setTimeout(() => {
-    wipe();
-    location.reload();
-  }, 300);
+  try { await all({bye: true}); } catch {}
+  setTimeout(() => { wipe(); location.reload(); }, 300);
 };
-
-window.addEventListener("pagehide", () => {
-  if (peer && !peer.destroyed) peer.destroy();
-});
-
-window.addEventListener("pageshow", event => {
-  if (event.persisted) location.reload();
-});
-
-if ("serviceWorker" in navigator && location.protocol !== "file:") {
-  navigator.serviceWorker.register("sw.js").catch(error => console.warn("Service worker:", error));
-}
+window.addEventListener("pagehide", wipe);
+window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
 </html>
+ 
