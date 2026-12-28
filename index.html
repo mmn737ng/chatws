@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>گفتگو</title>
+<title>Chat by mmn</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f6b5c">
 
@@ -112,7 +112,7 @@ button:disabled{opacity:.5}
  <button id="go">وصل شو</button>
 </div>
 
-<div id="status">نسخه ۱۴ — آماده اتصال</div>
+<div id="status">Chat by mmn — آماده اتصال</div>
 
 <div id="log"></div>
 
@@ -141,9 +141,10 @@ button:disabled{opacity:.5}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 
 <script>
+"use strict";
 
 // =====================================
-// تنظیمات اصلی
+// تنظیمات
 // =====================================
 
 const $ = id => document.getElementById(id);
@@ -170,9 +171,12 @@ let retryGeneration = 0;
 
 let hostConnection = null;
 let hostRetryTimer = null;
+let hostConnectGeneration = 0;
+
+let intentionalClose = false;
 
 const OPTS = {
- debug:1,
+ debug:0,
  config:{
   iceTransportPolicy:"all",
   iceServers:[
@@ -213,15 +217,12 @@ function clockText(t){
  return new Date(t).toLocaleTimeString("en-GB");
 }
 
-// فقط اعضایی که ورودشان تأیید شده است شمرده می‌شوند.
 function activeCount(){
- let count=1;
-
+ let n=1;
  for(const x of peers.values()){
-  if(x.accepted && x.c.open)count++;
+  if(x.accepted && x.c.open)n++;
  }
-
- return count;
+ return n;
 }
 
 
@@ -290,6 +291,19 @@ async function makePacket(obj,file){
  return packet;
 }
 
+async function readPacket(packet){
+
+ if(!packet?.head)throw new Error("Invalid packet");
+
+ const m=JSON.parse(
+  dec.decode(await decrypt(packet.head))
+ );
+
+ if(!m.from)throw new Error("Missing sender");
+
+ return m;
+}
+
 
 // =====================================
 // نمایش پیام
@@ -308,18 +322,17 @@ function show(content,mine,name){
  if(mine)p.className="me";
 
  $("log").append(p);
- p.scrollIntoView();
+ $("log").scrollTop=$("log").scrollHeight;
 }
 
 function notice(t){
 
  const d=document.createElement("div");
-
  d.className="note";
  d.textContent=t+" ("+clockText(Date.now())+")";
 
  $("log").append(d);
- d.scrollIntoView();
+ $("log").scrollTop=$("log").scrollHeight;
 }
 
 function makeMedia(blob){
@@ -337,7 +350,6 @@ function makeMedia(blob){
 function makeLink(url){
 
  const a=document.createElement("a");
-
  a.href=url;
  a.target="_blank";
  a.rel="noopener noreferrer";
@@ -345,6 +357,31 @@ function makeLink(url){
  a.dir="auto";
 
  return a;
+}
+
+async function displayIncoming(packet,name){
+
+ const m=await readPacket(packet);
+
+ if(m.url){
+  show(makeLink(m.url),false,name);
+ }
+ else if(packet.body){
+
+  const data=await decrypt(packet.body);
+
+  show(
+   makeMedia(new Blob([data],{type:m.type||"application/octet-stream"})),
+   false,
+   name
+  );
+
+ }
+ else if(typeof m.text==="string"){
+  show(m.text,false,name);
+ }
+
+ return m;
 }
 
 
@@ -356,8 +393,6 @@ function tick(){
 
  $("now").textContent=clockText(Date.now());
 
- // فقط میزبان تعداد را از روی اتصال‌های خودش می‌نویسد.
- // مهمان‌ها تعداد را از پیام presence میزبان می‌گیرند.
  if(isHost){
   $("count").textContent=activeCount()+" نفر";
  }
@@ -378,7 +413,7 @@ tick();
 
 
 // =====================================
-// ارسال بسته به اعضا
+// ارسال و پخش پیام
 // =====================================
 
 function sendToHost(packet){
@@ -410,68 +445,29 @@ function broadcast(packet,except){
 
 async function updateMembers(){
 
- tick();
+ if(!isHost)return;
 
- if(isHost){
+ $("count").textContent=activeCount()+" نفر";
 
-  try{
+ try{
 
-   const packet=await makePacket({
-    count:activeCount(),
-    presence:true
-   });
+  const packet=await makePacket({
+   count:activeCount(),
+   presence:true
+  });
 
-   broadcast(packet);
+  broadcast(packet);
 
-  }catch(e){
+ }catch(e){
 
-   console.warn("Presence update:",e);
+  console.warn("Presence:",e);
 
-  }
  }
 }
 
 
 // =====================================
-// پردازش پیام دریافتی
-// =====================================
-
-async function processMessage(packet,name){
-
- const m=JSON.parse(
-  dec.decode(await decrypt(packet.head))
- );
-
- if(!packet.head || !m.from){
-  throw new Error("Invalid packet");
- }
-
- if(m.url){
-  show(makeLink(m.url),false,name);
- }
- else if(packet.body){
-
-  const data=await decrypt(packet.body);
-
-  show(
-   makeMedia(new Blob([data],{type:m.type})),
-   false,
-   name
-  );
-
- }
- else if(typeof m.text==="string"){
-
-  show(m.text,false,name);
-
- }
-
- return m;
-}
-
-
-// =====================================
-// میزبان: مدیریت اعضا
+// میزبان
 // =====================================
 
 function hostConnectionHandler(c){
@@ -498,15 +494,10 @@ function hostConnectionHandler(c){
 
   try{
 
-   if(!packet?.head)return;
-
-   const m=JSON.parse(
-    dec.decode(await decrypt(packet.head))
-   );
+   const m=await readPacket(packet);
 
    if(m.from!==c.peer)return;
 
-   // ورود عضو جدید
    if(m.hello){
 
     if(!x.accepted){
@@ -533,10 +524,7 @@ function hostConnectionHandler(c){
 
    if(!x.accepted)return;
 
-   // پیام دریافتی از عضو
-   await processMessage(packet,x.name);
-
-   // انتقال پیام به سایر اعضا
+   await displayIncoming(packet,x.name);
    broadcast(packet,c.peer);
 
   }catch(e){
@@ -563,16 +551,40 @@ function hostConnectionHandler(c){
  });
 
  c.on("error",e=>{
-
   console.warn("Host connection error:",e);
-
  });
 
 }
 
 
 // =====================================
-// عضو: اتصال به میزبان
+// پاک‌سازی اتصال مهمان
+// =====================================
+
+function clearHostConnection(){
+
+ hostConnectGeneration++;
+
+ clearTimeout(hostRetryTimer);
+ hostRetryTimer=null;
+
+ const old=hostConnection;
+ hostConnection=null;
+ joined=false;
+
+ if(old){
+
+  try{
+   old.close();
+  }catch{}
+
+ }
+
+}
+
+
+// =====================================
+// اتصال مهمان به میزبان
 // =====================================
 
 function connectToHost(){
@@ -583,26 +595,20 @@ function connectToHost(){
 
  if(peer.disconnected)return;
 
-if(hostConnection){
- if(hostConnection.open)return;
-
- try{
-  hostConnection.close();
- }catch{}
-
- hostConnection=null;
- joined=false;
-}
+ if(hostConnection?.open)return;
 
  if(hostRetryTimer)return;
+
+ const currentPeer=peer;
+ const generation=++hostConnectGeneration;
 
  hostRetryTimer=setTimeout(()=>{
 
   hostRetryTimer=null;
 
-  if(leaving || isHost)return;
+  if(leaving || isHost || peer!==currentPeer)return;
 
-  if(!peer || peer.destroyed || peer.disconnected){
+  if(currentPeer.destroyed || currentPeer.disconnected){
    scheduleRetry();
    return;
   }
@@ -613,7 +619,7 @@ if(hostConnection){
 
   try{
 
-   c=peer.connect(room,{
+   c=currentPeer.connect(room,{
     reliable:true
    });
 
@@ -630,6 +636,8 @@ if(hostConnection){
   let welcomed=false;
 
   c.on("open",async()=>{
+
+   if(leaving || generation!==hostConnectGeneration)return;
 
    try{
 
@@ -653,13 +661,11 @@ if(hostConnection){
 
   c.on("data",async packet=>{
 
+   if(leaving || generation!==hostConnectGeneration)return;
+
    try{
 
-    if(!packet?.head)return;
-
-    const m=JSON.parse(
-     dec.decode(await decrypt(packet.head))
-    );
+    const m=await readPacket(packet);
 
     if(m.from!==room)return;
 
@@ -672,47 +678,23 @@ if(hostConnection){
      since=m.since||since;
 
      $("setup").hidden=true;
-
-     // نمایش تعداد اولیه اعضا
      $("count").textContent=m.count+" نفر";
 
      status("با موفقیت به گفتگو متصل شدید.");
 
-     tick();
-
      return;
-
     }
 
     if(!welcomed)return;
 
     if(m.presence){
 
-     // دریافت تعداد به‌روز از میزبان
      $("count").textContent=m.count+" نفر";
      return;
 
     }
 
-    if(m.url){
-
-     show(makeLink(m.url),false,"عضو گفتگو");
-
-    }else if(packet.body){
-
-     const data=await decrypt(packet.body);
-
-     show(
-      makeMedia(new Blob([data],{type:m.type})),
-      false,
-      "عضو گفتگو"
-     );
-
-    }else if(typeof m.text==="string"){
-
-     show(m.text,false,"عضو گفتگو");
-
-    }
+    await displayIncoming(packet,"عضو گفتگو");
 
    }catch(e){
 
@@ -724,15 +706,17 @@ if(hostConnection){
 
   c.on("close",()=>{
 
+   if(generation!==hostConnectGeneration)return;
+
    if(hostConnection===c){
     hostConnection=null;
    }
 
+   joined=false;
+
    if(!leaving){
 
-    joined=false;
-
-    status("ارتباط با اتاق قطع شد؛ اتصال مجدد...");
+    status("ارتباط قطع شد؛ تلاش مجدد...");
 
     scheduleRetry();
 
@@ -744,9 +728,33 @@ if(hostConnection){
 
    console.warn("Host connection:",e);
 
+   if(hostConnection===c){
+    hostConnection=null;
+   }
+
+   joined=false;
+
    if(!leaving)scheduleRetry();
 
   });
+
+  // اگر اتصال باز نشد، آن را رها کن و دوباره تلاش کن.
+  setTimeout(()=>{
+
+   if(leaving || generation!==hostConnectGeneration)return;
+
+   if(!welcomed && hostConnection===c){
+
+    try{c.close()}catch{}
+
+    hostConnection=null;
+    joined=false;
+
+    scheduleRetry();
+
+   }
+
+  },15000);
 
  },500);
 
@@ -764,14 +772,12 @@ function createPeer(host,allowFallback){
  clearTimeout(retryTimer);
  retryTimer=null;
 
- clearTimeout(hostRetryTimer);
- hostRetryTimer=null;
+ retryBusy=false;
+
+ clearHostConnection();
 
  retryGeneration++;
-
  const generation=retryGeneration;
-
- retryBusy=false;
 
  if(peer){
 
@@ -780,12 +786,10 @@ function createPeer(host,allowFallback){
  }
 
  peers.clear();
- hostConnection=null;
- joined=false;
 
  isHost=host;
+ joined=false;
 
- // مقدار اولیه شمارش
  $("count").textContent=isHost?"1 نفر":"0 نفر";
 
  status(
@@ -823,7 +827,7 @@ function createPeer(host,allowFallback){
 
  });
 
- p.on("open",id=>{
+ p.on("open",()=>{
 
   if(peer!==p || generation!==retryGeneration)return;
 
@@ -835,7 +839,6 @@ function createPeer(host,allowFallback){
    since=since||Date.now();
 
    $("setup").hidden=true;
-
    status("اتاق ایجاد شد؛ منتظر اعضا...");
 
    tick();
@@ -843,7 +846,6 @@ function createPeer(host,allowFallback){
   }else{
 
    status("سرور آماده است؛ ورود به اتاق...");
-
    connectToHost();
 
   }
@@ -852,17 +854,18 @@ function createPeer(host,allowFallback){
 
  p.on("disconnected",()=>{
 
-  if(peer!==p)return;
+  if(peer!==p || leaving)return;
 
-  status("ارتباط با سرور PeerJS قطع شد؛ تلاش مجدد...");
+  status("ارتباط با سرور قطع شد؛ در حال بازیابی...");
 
+  clearHostConnection();
   scheduleRetry();
 
  });
 
  p.on("error",e=>{
 
-  if(peer!==p)return;
+  if(peer!==p || leaving)return;
 
   console.warn("PeerJS error:",e.type,e);
 
@@ -875,15 +878,14 @@ function createPeer(host,allowFallback){
 
   if(e.type==="peer-unavailable" && !isHost){
 
+   clearHostConnection();
    status("میزبان هنوز آنلاین نیست؛ تلاش مجدد...");
-
    scheduleRetry();
    return;
 
   }
 
   status("خطای سرور: "+e.type+"؛ تلاش مجدد...");
-
   scheduleRetry();
 
  });
@@ -892,7 +894,7 @@ function createPeer(host,allowFallback){
 
 
 // =====================================
-// تلاش خودکار برای اتصال مجدد
+// تلاش مجدد
 // =====================================
 
 function scheduleRetry(){
@@ -908,7 +910,7 @@ function scheduleRetry(){
 
  retryAttempt=Math.min(retryAttempt+1,4);
 
- status("اتصال قطع شد؛ تلاش مجدد خودکار...");
+ status("ارتباط قطع شد؛ تلاش مجدد خودکار...");
 
  retryTimer=setTimeout(()=>{
 
@@ -936,40 +938,42 @@ function recoverConnection(){
 
  if(peer.disconnected){
 
+  const old=peer;
+
   try{
 
-   peer.reconnect();
-
-   const old=peer;
-
-   setTimeout(()=>{
-
-    if(leaving || peer!==old)return;
-
-    if(old.disconnected){
-
-     try{old.destroy()}catch{}
-
-     createPeer(isHost,false);
-
-    }
-
-   },10000);
+   old.reconnect();
 
   }catch(e){
 
    console.warn(e);
 
    createPeer(isHost,false);
+   return;
 
   }
+
+  setTimeout(()=>{
+
+   if(leaving || peer!==old)return;
+
+   if(old.disconnected){
+
+    try{old.destroy()}catch{}
+
+    createPeer(isHost,false);
+
+   }
+
+  },12000);
 
   return;
 
  }
 
- if(!isHost && !hostConnection?.open){
+ if(!isHost){
 
+  clearHostConnection();
   connectToHost();
 
  }
@@ -978,7 +982,10 @@ function recoverConnection(){
 
 window.addEventListener("online",()=>{
 
+ if(leaving)return;
+
  retryAttempt=0;
+ clearHostConnection();
 
  status("اینترنت برگشت؛ بررسی اتصال...");
 
@@ -988,7 +995,11 @@ window.addEventListener("online",()=>{
 
 window.addEventListener("offline",()=>{
 
+ if(leaving)return;
+
  status("اینترنت قطع شده؛ منتظر اتصال مجدد...");
+
+ clearHostConnection();
 
 });
 
@@ -1042,7 +1053,6 @@ $("go").onclick=async()=>{
   console.error(e);
 
   status("خطا در آماده‌سازی برنامه.");
-
   $("go").disabled=false;
 
  }
@@ -1063,11 +1073,9 @@ async function post(obj,file,view){
 
  }
 
- const packet=await makePacket(obj,file);
-
- show(view,true,myName());
-
  try{
+
+  const packet=await makePacket(obj,file);
 
   if(isHost){
 
@@ -1079,6 +1087,7 @@ async function post(obj,file,view){
 
   }
 
+  show(view,true,myName());
   status("پیام ارسال شد.");
 
  }catch(e){
@@ -1087,7 +1096,10 @@ async function post(obj,file,view){
 
   status("ارسال انجام نشد؛ اتصال در حال بازیابی است.");
 
-  scheduleRetry();
+  if(!isHost){
+   clearHostConnection();
+   scheduleRetry();
+  }
 
  }
 
@@ -1107,7 +1119,6 @@ function sendText(){
  }
 
  $("msg").value="";
-
  post({text},null,text);
 
 }
@@ -1144,7 +1155,6 @@ $("link").onclick=()=>{
  }
 
  $("msg").value="";
-
  post({url},null,makeLink(url));
 
 };
@@ -1155,14 +1165,12 @@ $("link").onclick=()=>{
 // =====================================
 
 $("attach").onclick=()=>$("file").click();
-
 $("camera").onclick=()=>$("photo").click();
 
 $("file").onchange=
 $("photo").onchange=async e=>{
 
  const f=e.target.files[0];
-
  e.target.value="";
 
  if(!f)return;
@@ -1202,7 +1210,6 @@ $("photo").onchange=async e=>{
  }catch(e){
 
   console.error(e);
-
   status("خطا در آماده‌سازی فایل.");
 
  }
@@ -1219,17 +1226,15 @@ async function wipe(){
  leaving=true;
 
  clearTimeout(retryTimer);
- clearTimeout(hostRetryTimer);
-
  retryTimer=null;
- hostRetryTimer=null;
+
+ clearHostConnection();
 
  if(isHost){
 
   try{
 
    const packet=await makePacket({bye:true});
-
    broadcast(packet);
 
   }catch{}
@@ -1243,14 +1248,6 @@ async function wipe(){
  }
 
  peers.clear();
-
- if(hostConnection){
-
-  try{hostConnection.close()}catch{}
-
-  hostConnection=null;
-
- }
 
  if(peer){
 
@@ -1269,7 +1266,6 @@ async function wipe(){
 $("leave").onclick=async()=>{
 
  await wipe();
-
  location.reload();
 
 };
